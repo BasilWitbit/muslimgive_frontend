@@ -243,6 +243,14 @@ const CoreArea3: FC<{ charityId: string; currentUserRoles?: string[]; status?: s
     const lastSavedRevisionRef = useRef(0);
     const saveQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
     const latestDraftRef = useRef({ answers, optionalSkipped, revision: changeRevision });
+    // The last answer set we know is actually persisted server-side. Autosave
+    // diffs against this (not the full local state) so each tick only sends
+    // what's actually changed — the server merges onto what it already has,
+    // so this is safe, and it keeps each autosave's payload small regardless
+    // of how many of the ~85 Zakah criteria have been answered so far. Only
+    // advances on a confirmed-successful save, so a failed attempt still gets
+    // fully retried next time rather than silently dropping anything.
+    const lastPersistedAnswersRef = useRef<Record<string, AnswerItem>>({});
     const [openSidebarSections, setOpenSidebarSections] = useState<string[]>([]);
     const [scrollTargetId, setScrollTargetId] = useState<string | null>(null);
     const isReady = Boolean(rubric?.sections);
@@ -286,8 +294,12 @@ const CoreArea3: FC<{ charityId: string; currentUserRoles?: string[]; status?: s
     };
 
     const buildDraftPayload = useCallback((draftAnswers: Record<string, AnswerItem>, skipOptional: boolean) => {
+        const lastPersisted = lastPersistedAnswersRef.current;
         const cleanedAnswers: Record<string, any> = {};
         for (const [criterionId, ans] of Object.entries(draftAnswers)) {
+            if (JSON.stringify(ans) === JSON.stringify(lastPersisted[criterionId])) {
+                continue;
+            }
             const cleaned: any = {};
             if (Object.prototype.hasOwnProperty.call(ans, 'rating')) cleaned.rating = ans.rating;
             if (Object.prototype.hasOwnProperty.call(ans, 'discretionary_points')) {
@@ -318,6 +330,10 @@ const CoreArea3: FC<{ charityId: string; currentUserRoles?: string[]; status?: s
             .then(async () => {
                 try {
                     const response = await persistDraft(draftAnswers, skipOptional);
+                    if (response.ok) {
+                        // Confirmed persisted — the next autosave's diff starts from here.
+                        lastPersistedAnswersRef.current = draftAnswers;
+                    }
                     return response.ok;
                 } catch (error) {
                     console.error('Failed to save Zakah assessment progress', error);
@@ -396,6 +412,9 @@ const CoreArea3: FC<{ charityId: string; currentUserRoles?: string[]; status?: s
                         setRubric(data.rubric);
                     }
                     const serverAnswers: Record<string, AnswerItem> = data.answers ?? {};
+                    // This is what the server actually has right now — the
+                    // baseline every future autosave diffs against.
+                    lastPersistedAnswersRef.current = serverAnswers;
                     if (data.answers) {
                         // Populate answers directly mapping the IDs
                         setAnswers(data.answers);

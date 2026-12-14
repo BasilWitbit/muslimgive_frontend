@@ -41,7 +41,10 @@ export const PAGES: Page[] = [
         type: 'menu',
         show: true,
         permissions: {
-            roles: ['operation-manager', 'operations-manager', 'project-manager'],
+            roles: [
+                'operation-manager', 'operations-manager', 'project-manager',
+                'zakat-assessor', 'zakat-auditor', 'finance-assessor', 'finance-auditor',
+            ],
             anyOf: [PERMISSIONS.PM_DASHBOARD_ACCESS_OVERRIDE],
         },
     },

@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { usePageNavigationDismiss } from '@/hooks/use-page-navigation'
 import { cn } from '@/lib/utils'
 import StatusPill from '@/components/common/StatusPill'
+import { StatCard, STAT_TONES } from '@/components/common/StatCard'
 import { CHARITY_STATUS_LABELS } from '@/components/use-case/SingleCharityPageComponent/CharityDetailPremium'
 import { getCharityStatusColor } from '@/lib/chip-styles'
 import { kebabToTitle } from '@/lib/helpers'
@@ -44,7 +45,6 @@ import {
 } from '@/lib/audit-score-display'
 import { RATING_BAND_STYLES, type RatingBand } from '@/lib/audit-scoring'
 import {
-    ArrowUpRight,
     CheckCircle,
     ChevronDown,
     ChevronLeft,
@@ -60,7 +60,6 @@ import {
     Sparkles,
     Users,
     X,
-    type LucideIcon,
 } from 'lucide-react'
 import {
     DropdownMenu,
@@ -255,114 +254,8 @@ function daysUntil(iso?: string | null) {
     return Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
 }
 
-type StatTone = {
-    accent: string
-    softBg: string
-    iconBg: string
-    iconColor: string
-    glow: string
-    activeRing: string
-}
-
-type StatCardProps = {
-    title: string
-    value: React.ReactNode
-    subtitle?: string
-    icon: LucideIcon
-    tone: StatTone
-    active?: boolean
-    onClick?: () => void
-}
-
-const StatCard = ({
-    title,
-    value,
-    subtitle,
-    icon: Icon,
-    tone,
-    active,
-    onClick,
-}: StatCardProps) => (
-    <button
-        type="button"
-        onClick={onClick}
-        className={cn(
-            'group relative w-full overflow-hidden rounded-2xl border text-left outline-none transition-all duration-300',
-            'bg-gradient-to-br from-white via-white to-[#F8FBFF]',
-            'shadow-[0_8px_28px_rgba(15,23,42,0.04)]',
-            'hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]',
-            'focus-visible:ring-2 focus-visible:ring-[#266DD3]/35 focus-visible:ring-offset-2',
-            active
-                ? cn('border-transparent shadow-[0_16px_36px_rgba(38,109,211,0.12)]', tone.activeRing)
-                : 'border-[#E8EEF5]/90',
-            onClick && 'cursor-pointer',
-        )}
-    >
-        <div className={cn('absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r', tone.accent)} />
-        <div className={cn('pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full blur-2xl', tone.glow)} />
-        <div className="relative flex items-start justify-between gap-3 p-5 pt-6">
-            <div className="min-w-0 space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#98A2B3]">
-                    {title}
-                </p>
-                <p className="text-[2rem] font-bold leading-none tracking-tight text-[#101928]">{value}</p>
-                {subtitle ? <p className="text-xs leading-snug text-[#667085]">{subtitle}</p> : null}
-                <span
-                    className={cn(
-                        'inline-flex items-center gap-1 pt-1 text-[11px] font-semibold transition-colors',
-                        active ? 'text-[#266DD3]' : 'text-[#98A2B3] group-hover:text-[#266DD3]',
-                    )}
-                >
-                    {active ? 'Viewing this list' : 'View charities'}
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                </span>
-            </div>
-            <div
-                className={cn(
-                    'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-sm',
-                    tone.iconBg,
-                )}
-            >
-                <Icon className={cn('h-5 w-5', tone.iconColor)} strokeWidth={2.1} />
-            </div>
-        </div>
-    </button>
-)
-
-const STAT_TONES = {
-    total: {
-        accent: 'from-[#266DD3] via-[#5CD9F2] to-[#266DD3]',
-        softBg: 'bg-[#EEF4FD]',
-        iconBg: 'bg-[#EEF4FD]',
-        iconColor: 'text-[#266DD3]',
-        glow: 'bg-[#266DD3]/10',
-        activeRing: 'ring-2 ring-[#266DD3]/25',
-    },
-    assigned: {
-        accent: 'from-[#059669] via-[#34D399] to-[#059669]',
-        softBg: 'bg-[#ECFDF3]',
-        iconBg: 'bg-[#ECFDF3]',
-        iconColor: 'text-[#059669]',
-        glow: 'bg-[#10B981]/10',
-        activeRing: 'ring-2 ring-[#10B981]/25',
-    },
-    inProgress: {
-        accent: 'from-[#2563EB] via-[#60A5FA] to-[#2563EB]',
-        softBg: 'bg-[#EFF6FF]',
-        iconBg: 'bg-[#EFF6FF]',
-        iconColor: 'text-[#2563EB]',
-        glow: 'bg-[#3B82F6]/10',
-        activeRing: 'ring-2 ring-[#3B82F6]/25',
-    },
-    completed: {
-        accent: 'from-[#7C3AED] via-[#A78BFA] to-[#7C3AED]',
-        softBg: 'bg-[#F5F3FF]',
-        iconBg: 'bg-[#F5F3FF]',
-        iconColor: 'text-[#7C3AED]',
-        glow: 'bg-[#8B5CF6]/10',
-        activeRing: 'ring-2 ring-[#8B5CF6]/25',
-    },
-} as const satisfies Record<string, StatTone>
+// StatCard/STAT_TONES now live in @/components/common/StatCard so the PM
+// Dashboard and the Charities page share one visual language for these tiles.
 
 type ColumnDef = {
     id: string
@@ -1834,7 +1727,7 @@ function ScoreCell({
             <span
                 className={cn(
                     'inline-flex w-full items-center justify-center text-[#C4CDD8]',
-                    compact ? 'h-7 rounded-md bg-[#F8FAFC] text-[10px]' : 'text-xs',
+                    compact ? 'h-9 rounded-md bg-[#F8FAFC] text-xs' : 'text-xs',
                 )}
                 title={`${AUDIT_AREA_LABELS[area]} — no score`}
             >
@@ -1852,13 +1745,13 @@ function ScoreCell({
         return (
             <Link
                 href={href}
-                className="inline-flex h-9 w-full flex-col items-center justify-center gap-0 rounded-md px-0.5 py-1 font-mono text-[9px] font-semibold tabular-nums transition-opacity hover:opacity-80"
+                className="inline-flex h-11 w-full flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 font-mono text-xs font-semibold tabular-nums transition-opacity hover:opacity-80"
                 style={{ backgroundColor: style.bg, color: style.text }}
                 title={tooltip}
             >
                 <span className="whitespace-nowrap">{formatAuditScore(score)}/{displayMax}</span>
                 {outcomeLabel ? (
-                    <span className="whitespace-nowrap text-[8px] font-semibold uppercase leading-none tracking-wide opacity-80">
+                    <span className="whitespace-nowrap text-[10px] font-semibold uppercase leading-none tracking-wide opacity-80">
                         {outcomeLabel}
                     </span>
                 ) : null}

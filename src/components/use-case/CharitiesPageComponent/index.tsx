@@ -16,7 +16,9 @@ import { PERMISSIONS } from '@/lib/permissions-config'
 
 
 import { mapCharityMembersFromAssignments } from '@/lib/assignment-candidates'
-import { listCharitiesAction, listDeletedCharitiesAction, restoreCharityAction } from '@/app/actions/charities'
+import { getDashboardMetricsAction, listCharitiesAction, listDeletedCharitiesAction, restoreCharityAction } from '@/app/actions/charities'
+import { StatCard, STAT_TONES } from '@/components/common/StatCard'
+import { CheckCircle, Clock, FileText, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePageNavigationDismiss } from '@/hooks/use-page-navigation'
 import { useRouteLoader } from '@/components/common/route-loader-provider'
@@ -93,6 +95,25 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
     const [isDeletedLoading, setIsDeletedLoading] = useState(false)
     const [restoringId, setRestoringId] = useState<string | null>(null)
     const [deletedSearchQuery, setDeletedSearchQuery] = useState('')
+
+    const [metrics, setMetrics] = useState<{
+        totalCharities: number
+        assignmentMetrics: { assigned: number; unassigned: number }
+        progressMetrics: { completed: number; inProgress: number; notStarted: number }
+    } | null>(null)
+    const [metricsLoading, setMetricsLoading] = useState(true)
+
+    useEffect(() => {
+        let active = true
+        getDashboardMetricsAction().then((res) => {
+            if (!active) return
+            if (res.ok) setMetrics(res.payload?.data?.data ?? null)
+            setMetricsLoading(false)
+        })
+        return () => {
+            active = false
+        }
+    }, [])
 
     // Filter states
     const [statusFilters, setStatusFilters] = useState<string[]>([])
@@ -301,6 +322,37 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
 
     return (
         <div className="space-y-5 pb-6">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatCard
+                    title="Total Charities"
+                    value={metricsLoading ? '—' : metrics?.totalCharities ?? 0}
+                    subtitle="In your workspace"
+                    icon={FileText}
+                    tone={STAT_TONES.total}
+                />
+                <StatCard
+                    title="Assigned"
+                    value={metricsLoading ? '—' : metrics?.assignmentMetrics?.assigned ?? 0}
+                    subtitle={metricsLoading ? undefined : `${metrics?.assignmentMetrics?.unassigned ?? 0} unassigned`}
+                    icon={Users}
+                    tone={STAT_TONES.assigned}
+                />
+                <StatCard
+                    title="In Progress"
+                    value={metricsLoading ? '—' : metrics?.progressMetrics?.inProgress ?? 0}
+                    subtitle="Active assessments"
+                    icon={Clock}
+                    tone={STAT_TONES.inProgress}
+                />
+                <StatCard
+                    title="Completed"
+                    value={metricsLoading ? '—' : metrics?.progressMetrics?.completed ?? 0}
+                    subtitle="Finished assessments"
+                    icon={CheckCircle}
+                    tone={STAT_TONES.completed}
+                />
+            </div>
+
             <section className="overflow-hidden rounded-3xl border border-[#E8EEF5] bg-white shadow-[0_18px_50px_rgba(15,23,42,0.045)]">
                 <div className="flex flex-col gap-4 border-b border-[#E8EEF5] bg-gradient-to-br from-[#F8FBFF] via-white to-[#F4FBFD] p-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="flex w-full flex-col gap-3 md:flex-row md:items-center">

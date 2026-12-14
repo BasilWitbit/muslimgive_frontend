@@ -200,7 +200,7 @@ export function AssessmentSheetGrid({
     setWidths((prev) => ({ ...prev, [colId]: DEFAULT_WIDTHS[colId] }))
 
   const openCharitySheet = (id: string, name: string) => {
-    navigate(`/assessment-sheet/${id}`, name)
+    navigate(`/charities/${id}`, name)
   }
 
   const rowHeight = density === 'compact' ? 'h-9' : 'h-11'

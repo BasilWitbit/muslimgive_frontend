@@ -243,7 +243,7 @@ export const ASSESSMENT_SHEET_COLUMNS: SheetColumn[] = [
     width: 120,
     editable: true,
     field: 'assuranceLevel',
-    options: ['Audit', 'Review', 'Compilation', 'None'],
+    options: ['Audit', 'Review', 'Compilation', 'None', 'No financials available'],
   },
   {
     id: 'programPercent',

@@ -1,5 +1,4 @@
-import CharitySheetEditor from '@/components/use-case/AssessmentSheet/CharitySheetEditor'
-import React from 'react'
+import { redirect } from 'next/navigation'
 
 type PageProps = {
   params: Promise<{ charityId: string }>
@@ -7,5 +6,5 @@ type PageProps = {
 
 export default async function CharityAssessmentSheetPage({ params }: PageProps) {
   const { charityId } = await params
-  return <CharitySheetEditor charityId={charityId} />
+  redirect(`/charities/${charityId}`)
 }

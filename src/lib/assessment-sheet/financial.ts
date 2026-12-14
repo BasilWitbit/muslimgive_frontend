@@ -59,19 +59,23 @@ export function validateAssessmentInputs(values: AssessmentInputValues): Record<
     'administrativeSpend',
     'fundraisingSpend',
   ] as const) {
-    if (parseFinancialAmount(values[field]) === null) errors[field] = 'Enter an amount (0 is valid).'
+    const amount = parseFinancialAmount(values[field])
+    if (amount !== null && (!Number.isInteger(amount) || amount < 0)) errors[field] = 'Enter a whole amount of 0 or more.'
   }
-  if (!['Audit', 'Review', 'Compilation', 'None'].includes(String(values.assuranceLevel ?? ''))) {
+  if (!['Audit', 'Review', 'Compilation', 'None', 'No financials available'].includes(String(values.assuranceLevel ?? ''))) {
     errors.assuranceLevel = 'Select an assurance level.'
   }
-  if (!isIsoDate(String(values.fiscalYearEnd ?? '').slice(0, 10))) {
+  const fiscalYearEnd = String(values.fiscalYearEnd ?? '').slice(0, 10)
+  if (fiscalYearEnd && !isIsoDate(fiscalYearEnd)) {
     errors.fiscalYearEnd = 'Enter a valid fiscal year end date.'
   }
-  if (parseFinancialAmount(values.qdSpend) === null && !values.qdSpendNotReported) {
-    errors.qdSpend = 'Enter QD Spend or mark it Not reported.'
+  const qdSpend = parseFinancialAmount(values.qdSpend)
+  if (qdSpend !== null && (!Number.isInteger(qdSpend) || qdSpend < 0)) {
+    errors.qdSpend = 'Enter a whole amount of 0 or more, or mark it Not reported.'
   }
-  if (parseFinancialAmount(values.compensationSpend) === null && !values.compensationSpendNotReported) {
-    errors.compensationSpend = 'Enter Compensation Spend or mark it Not reported.'
+  const compensation = parseFinancialAmount(values.compensationSpend)
+  if (compensation !== null && (!Number.isInteger(compensation) || compensation < 0)) {
+    errors.compensationSpend = 'Enter a whole amount of 0 or more, or mark it Not reported.'
   }
   return errors
 }

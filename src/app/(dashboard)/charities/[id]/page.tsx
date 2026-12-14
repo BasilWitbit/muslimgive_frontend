@@ -121,6 +121,7 @@ const CharityDetailsPage = async ({ params }: { params: Promise<{ id: string }> 
         currentUserRoles: c.currentUserRoles || [],
         createdAt: c.createdAt ?? null,
         assessmentStartedAt: c.assessmentStartedAt ?? null,
+        assessmentUpdatedAt: c.assessmentUpdatedAt ?? null,
     }
 
 

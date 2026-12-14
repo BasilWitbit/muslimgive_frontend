@@ -3,7 +3,6 @@
 import React, { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { Question } from '@/lib/assessment-forms/types'
-import DatePicker from '@/components/common/ControlledDatePickerComponent'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
@@ -648,7 +647,7 @@ function FxRateRow({
             disabled={disabled}
             value={value}
             onChange={(e) => onChange(sanitizeAmountInput(e.target.value))}
-            placeholder="e.g. 1.35"
+            placeholder="e.g. 0.7157"
             className={cn(
               'mt-2 h-9 w-full max-w-[260px] rounded-lg border bg-white px-3.5 text-[13px] tabular-nums text-[#1A2332] outline-none',
               'font-[family-name:var(--font-kanit)] placeholder:text-[#C0C8D4] shadow-[0_1px_2px_rgba(26,35,50,0.04)]',
@@ -771,14 +770,22 @@ function SheetValueCell({
 
   if (question.type === 'date') {
     const dateError = isDateRangeCode(question.code) ? validateDateRange(question.code, value) : null
+    const dateValue = value instanceof Date && !Number.isNaN(value.getTime())
+      ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
+      : ''
     return (
-      <div onFocus={onActivate}>
-        <DatePicker
-          label={question.label}
-          value={value instanceof Date ? value : undefined}
-          onChange={(date) => onChange(date ?? null)}
+      <div>
+        <input
+          aria-label={question.label}
+          type="date"
+          value={dateValue}
+          onFocus={onActivate}
+          onChange={(event) => {
+            const [year, month, day] = event.target.value.split('-').map(Number)
+            onChange(event.target.value ? new Date(year, month - 1, day) : null)
+          }}
           disabled={disabled}
-          placeholder="Select date"
+          className={cn(inputClass, dateError && 'border-red-300')}
         />
         {dateError ? (
           <p className="mt-1 text-[11px] text-red-600" role="alert">
@@ -823,6 +830,14 @@ function SheetValueCell({
           placeholder="https://…"
           className={cn(inputClass, urlError && 'border-red-300')}
         />
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onChange(value === 'Not applicable' ? '' : 'Not applicable')}
+          className="mt-1 text-[11px] font-medium text-[#266DD3] underline-offset-2 hover:underline disabled:opacity-50"
+        >
+          {value === 'Not applicable' ? 'Clear Not applicable' : 'Not applicable'}
+        </button>
         {urlError ? (
           <p className="mt-1 text-[11px] text-red-600" role="alert">
             {urlError}

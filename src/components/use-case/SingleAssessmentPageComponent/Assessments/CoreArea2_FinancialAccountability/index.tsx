@@ -65,8 +65,10 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
     const [isCancelling, setIsCancelling] = useState(false)
     const [scrollTargetId, setScrollTargetId] = useState<string | null>(null)
     const [figures, setFigures] = useState<FinancialFigures>(EMPTY_FINANCIAL_FIGURES)
+    const [isFiguresLoaded, setIsFiguresLoaded] = useState(false)
     const [figureErrors, setFigureErrors] = useState<Record<string, string>>({})
     const [fxRates, setFxRates] = useState<FxRateRecord[]>([])
+    const draftSaveQueue = React.useRef<Promise<void>>(Promise.resolve())
 
     const isFinanceAssessor = currentUserRoles.some((r) =>
         ['finance-assessor', 'financial-assessor', 'financial-auditor', 'finance-auditor'].includes(
@@ -193,9 +195,37 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
             .then(({ getCharityAction }) => getCharityAction(charityId))
             .then((res) => {
                 if (cancelled || !res.ok) return
-                setFigures(figuresFromCharity(res.payload?.data?.data ?? res.payload?.data))
+                const charity = res.payload?.data?.data ?? res.payload?.data
+                const baseFigures = figuresFromCharity(charity)
+                setFormData((prev) => {
+                    const defaults: Record<string, unknown> = {
+                        [REVENUE_CODE]: charity?.totalRevenue ?? charity?.annualRevenue ?? '',
+                    }
+                    for (const [code, rawDate] of [[FISCAL_YEAR_END_CODE, charity?.fiscalYearEnd], ['F13', charity?.startDate]] as const) {
+                        if (!rawDate) continue
+                        const value = String(rawDate).slice(0, 10)
+                        const date = new Date(`${value}T00:00:00`)
+                        if (!Number.isNaN(date.getTime())) defaults[code] = date
+                    }
+                    for (const key of Object.keys(defaults)) {
+                        if (Object.prototype.hasOwnProperty.call(prev, key)) delete defaults[key]
+                    }
+                    return Object.keys(defaults).length ? { ...prev, ...defaults } : prev
+                })
+                try {
+                    const cached = localStorage.getItem(`assessment-form-data-${charityId}-core-area-2`)
+                    const parsed = cached ? JSON.parse(cached) : null
+                    if (parsed?.figures && typeof parsed.figures === 'object') {
+                        setFigures({ ...baseFigures, ...parsed.figures })
+                    } else {
+                        setFigures(baseFigures)
+                    }
+                } catch {
+                    setFigures(baseFigures)
+                }
             })
             .catch((error) => console.error('Failed to load financial statement figures', error))
+            .finally(() => { if (!cancelled) setIsFiguresLoaded(true) })
         return () => {
             cancelled = true
         }
@@ -253,7 +283,7 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
         })
     }
 
-    const saveFinancialFigures = async (): Promise<boolean> => {
+    const saveFinancialFigures = async (notify = true): Promise<boolean> => {
         const { updateAssessmentSheetAction } = await import('@/app/actions/assessment-sheet')
         const res = await updateAssessmentSheetAction(charityId, {
             totalAssets: parseFinancialAmount(figures.totalAssets),
@@ -274,7 +304,7 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
             fxRateNote: countryCode === 'united-states' ? null : figures.fxRateNote || null,
         })
         if (!res.ok) {
-            toast.error(res.message || 'Could not save the financial statement figures.')
+            if (notify) toast.error(res.message || 'Could not save the financial statement figures.')
             return false
         }
         return true
@@ -284,7 +314,7 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
         const errors = validateFinancialFigures(figures, countryCode, suggestedFxRate)
         setFigureErrors(errors)
         if (Object.keys(errors).length) {
-            toast.error('Complete the financial statement figures (assets, liabilities, spends, assurance level and FX rate).')
+            toast.error('Select an assurance level and correct any invalid financial figures or FX rate.')
             document.getElementById('financial-statement-figures')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
             return false
         }
@@ -308,7 +338,9 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
                         const cached = localStorage.getItem(`assessment-form-data-${charityId}-core-area-2`)
                         const parsed = cached ? JSON.parse(cached) : null
                         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-                            cachedFormData = parsed
+                            cachedFormData = parsed.formData && typeof parsed.formData === 'object'
+                                ? parsed.formData
+                                : parsed
                         }
                     } catch (error) {
                         console.error('Failed to restore financial assessment draft', error)
@@ -321,7 +353,7 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
                         const value = ans ?? cachedFormData[q.code]
                         if (value !== undefined && value !== null && value !== '') {
                             if (q.type === 'date' && typeof value === 'string') {
-                                const dateObj = new Date(value)
+                                const dateObj = new Date(`${value.slice(0, 10)}T00:00:00`)
                                 if (!isNaN(dateObj.getTime())) {
                                     newFormData[q.code] = dateObj
                                 }
@@ -331,20 +363,22 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
                         }
                     })
 
-                    setFormData((prev) => ({ ...cachedFormData, ...prev, ...newFormData }))
-                    localStorage.removeItem(`assessment-form-data-${charityId}-core-area-2`)
+                    setFormData((prev) => ({ ...prev, ...cachedFormData, ...newFormData }))
                 } else {
                     // Preserve a preview draft if the saved assessment cannot be read yet.
                     try {
                         const cached = localStorage.getItem(`assessment-form-data-${charityId}-core-area-2`)
                         const parsed = cached ? JSON.parse(cached) : null
                         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                            const cachedFormData = parsed.formData && typeof parsed.formData === 'object'
+                                ? parsed.formData
+                                : parsed
                             const restored: Record<string, any> = {}
                             formDefinition.questions.forEach((q) => {
-                                const value = parsed[q.code]
+                                const value = cachedFormData[q.code]
                                 if (value !== undefined && value !== null && value !== '') {
                                     if (q.type === 'date' && typeof value === 'string') {
-                                        const date = new Date(value)
+                                        const date = new Date(`${value.slice(0, 10)}T00:00:00`)
                                         if (!Number.isNaN(date.getTime())) restored[q.code] = date
                                     } else {
                                         restored[q.code] = value
@@ -352,7 +386,6 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
                                 }
                             })
                             setFormData((prev) => ({ ...prev, ...restored }))
-                            localStorage.removeItem(`assessment-form-data-${charityId}-core-area-2`)
                         }
                     } catch (error) {
                         console.error('Failed to restore financial assessment draft', error)
@@ -367,6 +400,20 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
 
         fetchAssessment()
     }, [charityId, formDefinition])
+
+    // Persist a recoverable draft whenever either assessment answers or statement
+    // figures change, so leaving the page never discards unsaved input.
+    React.useEffect(() => {
+        if (isLoading || !isFiguresLoaded || !charityId || typeof window === 'undefined') return
+        const serializableFormData = Object.fromEntries(Object.entries(formData).map(([key, value]) => [
+            key,
+            value instanceof Date ? formatDateToYYYYMMDD(value) : value,
+        ]))
+        localStorage.setItem(
+            `assessment-form-data-${charityId}-core-area-2`,
+            JSON.stringify({ formData: serializableFormData, figures }),
+        )
+    }, [charityId, figures, formData, isFiguresLoaded, isLoading])
 
     React.useEffect(() => {
         if (appliedDeepLinkRef.current || isLoading || !questionFromUrl || !formDefinition) return
@@ -430,7 +477,7 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
         return true
     }
 
-    const handleSaveDraft = async (): Promise<boolean> => {
+    const handleSaveDraft = async (notify = true): Promise<boolean> => {
         const answers: Record<string, any> = {}
         if (!formDefinition) return false
 
@@ -464,16 +511,32 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
                 : await submitAssessmentAction({ charityId, coreArea: 2, answers })
 
             if (!res.ok) {
-                toast.error(res.message || 'Could not save the assessment before opening results.')
+                if (notify) toast.error(res.message || 'Could not save the assessment draft.')
                 return false
             }
             return true
         } catch (e) {
             console.error('Failed to save draft', e)
-            toast.error('Could not save the assessment before opening results.')
+            if (notify) toast.error('Could not save the assessment draft.')
             return false
         }
     }
+
+    React.useEffect(() => {
+        if (isLoading || !isFiguresLoaded || !charityId || !canEdit) return
+        const timer = setTimeout(() => {
+            draftSaveQueue.current = draftSaveQueue.current
+                .then(async () => {
+                    const figuresSaved = await saveFinancialFigures(false)
+                    const answersSaved = await handleSaveDraft(false)
+                    if (!figuresSaved || !answersSaved) {
+                        console.warn('Financial Accountability draft autosave did not complete.')
+                    }
+                })
+                .catch((error) => console.error('Failed to autosave Financial Accountability draft', error))
+        }, 900)
+        return () => clearTimeout(timer)
+    }, [canEdit, charityId, figures, formData, isFiguresLoaded, isLoading, status])
 
     const handleResetAssessment = () => {
         setFormData({})
@@ -568,7 +631,13 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
                                 if (typeof window !== 'undefined') {
                                     localStorage.setItem(
                                         `assessment-form-data-${charityId}-core-area-2`,
-                                        JSON.stringify(formData),
+                                        JSON.stringify({
+                                            formData: Object.fromEntries(Object.entries(formData).map(([key, value]) => [
+                                                key,
+                                                value instanceof Date ? formatDateToYYYYMMDD(value) : value,
+                                            ])),
+                                            figures,
+                                        }),
                                     )
                                 }
 

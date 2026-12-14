@@ -182,8 +182,8 @@ export default function AssessmentSheetPageComponent() {
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 pb-8">
       <SheetToolbar
-        title="Assessment sheet"
-        subtitle="Airtable-style input · all charities in one workspace"
+        title="FA Assessment Sheet"
+        subtitle="Read-only overview. Edit figures from Charities → charity → Assessments → Financial Accountability."
         saveState={saveState}
         syncedCount={syncedCount}
         totalCount={rows.length}
@@ -196,6 +196,7 @@ export default function AssessmentSheetPageComponent() {
       ) : (
         <AssessmentSheetGrid
           rows={rows}
+          disabled
           onCellCommit={onCellCommit}
           toolbarLeading={
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">

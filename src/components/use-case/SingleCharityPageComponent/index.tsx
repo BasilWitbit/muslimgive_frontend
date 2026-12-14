@@ -122,6 +122,7 @@ const SingleCharityPageComponent: FC<IProps> = ({
     pendingEligibilityReason,
     createdAt,
     assessmentStartedAt,
+    assessmentUpdatedAt,
 }) => {
     const isGenericEligibilityReason = (reason?: string | null) => {
         const normalized = reason?.trim().toLowerCase().replace(/[.!\s]+$/, '')
@@ -353,6 +354,14 @@ const SingleCharityPageComponent: FC<IProps> = ({
         return assessmentStartedAt ? (assessmentStartedAt as any)[key] as string | null | undefined : null
     }
 
+    // No dedicated "completed at" column per core area — the area's own
+    // updatedAt is the closest proxy, and is stable once an assessment is
+    // completed (nothing else touches that row unless it's later reopened
+    // and edited, which would legitimately update this too).
+    const getAssessmentSubmittedAt = (key: typeof assessmentMeta[number]['reviewKey']) => {
+        return assessmentUpdatedAt ? (assessmentUpdatedAt as any)[key] as string | null | undefined : null
+    }
+
     const getAssessmentStatus = (key: typeof assessmentMeta[number]['statusKey'], reviewKey: typeof assessmentMeta[number]['reviewKey']) => {
         const review = getReview(reviewKey)?.status;
         if (review) return review;
@@ -421,7 +430,8 @@ const SingleCharityPageComponent: FC<IProps> = ({
 
         if (assessmentId === 'core-area-3') {
             const zakatScores = getZakatDisplayScores(review)
-            return `Score: ${formatAuditScore(zakatScores.weightageScore)}/${AUDIT_DISPLAY_MAX.core3Weightage}`
+            const zakatBandSuffix = review.ratingBand ? ` · ${review.ratingBand}` : ''
+            return `Score: ${formatAuditScore(zakatScores.weightageScore)}/${AUDIT_DISPLAY_MAX.core3Weightage}${zakatBandSuffix}`
         }
 
         const displayMax = assessmentId === 'core-area-2'
@@ -1135,6 +1145,7 @@ const SingleCharityPageComponent: FC<IProps> = ({
                                           }
                                         : null
                                 const startedAt = getAssessmentStartedAt(item.reviewKey)
+                                const submittedAt = isComplete ? getAssessmentSubmittedAt(item.reviewKey) : null
                                 const statusLabel = assessmentStatusLabel(status)
                                 const statusTone = isComplete
                                     ? 'bg-emerald-50 text-emerald-700'
@@ -1173,8 +1184,13 @@ const SingleCharityPageComponent: FC<IProps> = ({
                                                     Started: {formatStableDate(startedAt)}
                                                 </TypographyComponent>
                                             ) : null}
-                                            {scoreLabel ? (
+                                            {submittedAt ? (
                                                 <TypographyComponent variant="caption" className="text-[#666E76]">
+                                                    Submitted: {formatStableDate(submittedAt)}
+                                                </TypographyComponent>
+                                            ) : null}
+                                            {scoreLabel ? (
+                                                <TypographyComponent variant="caption" className="font-semibold text-[#344054]">
                                                     {scoreLabel}
                                                 </TypographyComponent>
                                             ) : null}

@@ -4,6 +4,7 @@ export const URL_FIELD_CODES = ['F08', 'F09', 'F10', 'F11'] as const
 export function validateOptionalUrl(value: unknown): string | null {
     if (value === undefined || value === null || value === '') return null
     if (typeof value !== 'string') return 'Must be a full web address starting with http:// or https://.'
+    if (value.trim().toLowerCase() === 'not applicable') return null
     return /^https?:\/\//i.test(value.trim()) ? null : 'Must be a full web address starting with http:// or https://.'
 }
 
@@ -22,8 +23,9 @@ export function isDateRangeCode(code: string): code is DateRangeCode {
 export function validateDateRange(code: DateRangeCode, value: unknown): string | null {
     if (!(value instanceof Date) || Number.isNaN(value.getTime())) return null
     const rule = DATE_RANGE_RULES[code]
-    const iso = value.toISOString().slice(0, 10)
-    const todayIso = new Date().toISOString().slice(0, 10)
+    const toLocalDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const iso = toLocalDate(value)
+    const todayIso = toLocalDate(new Date())
     if (iso < rule.min || iso > todayIso) {
         return `${rule.label} must be between ${rule.minDisplay} and today.`
     }

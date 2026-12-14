@@ -168,6 +168,13 @@ export type SingleCharityType = {
         core3?: string | null
         core4?: string | null
     } | null,
+    /** Last time each Core Area's assessment was saved — used as the "Submitted" date once it's completed. */
+    assessmentUpdatedAt?: {
+        core1?: string | null
+        core2?: string | null
+        core3?: string | null
+        core4?: string | null
+    } | null,
     reviews?: {
         eligibility: string
         core1: CoreAreaReview

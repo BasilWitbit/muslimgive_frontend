@@ -313,7 +313,8 @@ const PreviewCoreArea2: FC<IProps> = ({ country, status, charityId, fetchFromAPI
                     const stored = localStorage.getItem(`assessment-form-data-${charityId}-core-area-2`);
                     if (stored) {
                         try {
-                            setAssessmentVals(JSON.parse(stored));
+                            const parsed = JSON.parse(stored);
+                            setAssessmentVals(parsed?.formData && typeof parsed.formData === 'object' ? parsed.formData : parsed);
                         } catch (e) {
                             console.error('Failed to parse stored assessment data', e);
                         }

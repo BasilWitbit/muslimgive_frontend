@@ -55,6 +55,7 @@ const PreviewCoreArea4: FC<IProps> = ({ country, status, charityId, fetchFromAPI
     const mappedCountry = mapCountry(country);
     const useUkScoring = mappedCountry === 'united-kingdom' || mappedCountry === 'united-states';
     const [assessmentVals, setAssessmentVals] = useState<Record<string, string> | null>(null);
+    const [links, setLinks] = useState<string[]>([]);
     const [showSubmittedModel, setShowSubmittedModel] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isCancelling, setIsCancelling] = useState(false);
@@ -88,6 +89,7 @@ const PreviewCoreArea4: FC<IProps> = ({ country, status, charityId, fetchFromAPI
                         });
 
                         setAssessmentVals(mappedAnswers);
+                        setLinks(Array.isArray(answers.links) ? answers.links.filter((l: unknown): l is string => typeof l === 'string') : []);
                     } else {
                         console.error('Failed to fetch assessment data from API');
                     }
@@ -267,6 +269,25 @@ const PreviewCoreArea4: FC<IProps> = ({ country, status, charityId, fetchFromAPI
                                 </tbody>
                             </table>
                         </div>
+                        {links.length > 0 ? (
+                            <div className="rounded-2xl border border-[#E8EEF5] bg-white p-4">
+                                <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#98A2B3]">Source links</span>
+                                <ul className="mt-2 flex flex-col gap-1.5">
+                                    {links.map((url, index) => (
+                                        <li key={`${url}-${index}`}>
+                                            <a
+                                                href={url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="break-all text-sm text-[#266DD3] hover:underline"
+                                            >
+                                                {url}
+                                            </a>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ) : null}
                     </div>
             </AssessmentHistoryPreviewFrame>
 

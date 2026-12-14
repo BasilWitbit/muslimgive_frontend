@@ -17,6 +17,7 @@ import {
 import { useRouteLoader } from '@/components/common/route-loader-provider';
 import AssessmentResetButton from '../../UI/AssessmentResetButton';
 import { Input } from '@/components/ui/input';
+import { Link as LinkIcon, X } from 'lucide-react';
 
 const mapCountry = (country: string): 'united-kingdom' | 'united-states' | 'canada' => {
     const countryMap: Record<string, 'united-kingdom' | 'united-states' | 'canada'> = {
@@ -61,6 +62,22 @@ const CoreArea4: FC<CoreArea4Props> = ({ charityId, country = 'united-kingdom', 
     const [isCancelling, setIsCancelling] = React.useState(false);
     const [scrollTargetId, setScrollTargetId] = React.useState<string | null>(null);
     const [ceoNameValue, setCeoNameValue] = React.useState(ceoName?.trim() || '');
+    // Source links — the page(s) where the assessor found the governance
+    // info. Supporting evidence, not a scored question, so it's tracked
+    // separately from formVals (which is a flat question-key -> answer map).
+    const [links, setLinks] = React.useState<string[]>([]);
+    const [linkInput, setLinkInput] = React.useState('');
+
+    const addLink = () => {
+        const url = linkInput.trim();
+        if (!url) return;
+        setLinks(prev => [...prev, url]);
+        setLinkInput('');
+    };
+
+    const removeLink = (index: number) => {
+        setLinks(prev => prev.filter((_, i) => i !== index));
+    };
 
     const isManager = currentUserRoles.some(r => ['operation-manager', 'operations-manager', 'project-manager'].includes(r.toLowerCase()));
     const canEdit = isEditable || isManager;
@@ -121,6 +138,10 @@ const CoreArea4: FC<CoreArea4Props> = ({ charityId, country = 'united-kingdom', 
                     if (Object.keys(newFormData).length > 0) {
                         setFormVals(newFormData);
                     }
+
+                    if (Array.isArray(answers.links)) {
+                        setLinks(answers.links.filter((l: unknown): l is string => typeof l === 'string'));
+                    }
                 }
             } catch (error) {
                 console.error("Failed to fetch assessment draft", error);
@@ -178,7 +199,7 @@ const CoreArea4: FC<CoreArea4Props> = ({ charityId, country = 'united-kingdom', 
     }
 
     const buildAnswers = () => {
-        const answers: Record<string, string> = {};
+        const answers: Record<string, string | string[]> = {};
         currentForm.questions.forEach(q => {
             const key = getQuestionFieldKey(q);
             const val = formVals[key];
@@ -186,6 +207,8 @@ const CoreArea4: FC<CoreArea4Props> = ({ charityId, country = 'united-kingdom', 
                 answers[key] = val;
             }
         });
+        // Always included (even empty) so removing every link actually clears it server-side.
+        answers.links = links;
         return answers;
     };
 
@@ -211,6 +234,8 @@ const CoreArea4: FC<CoreArea4Props> = ({ charityId, country = 'united-kingdom', 
 
     const handleResetAssessment = () => {
         setFormVals({});
+        setLinks([]);
+        setLinkInput('');
         if (typeof window !== 'undefined') {
             localStorage.removeItem(`assessment-form-data-${charityId}-core-area-4`);
         }
@@ -275,6 +300,65 @@ const CoreArea4: FC<CoreArea4Props> = ({ charityId, country = 'united-kingdom', 
                         />
                     )}
                     {!ceoName?.trim() ? <p className="mt-1 text-xs text-[#667085]">Required to continue when no CEO name is on file.</p> : null}
+                </div>
+                <div className="max-w-xl rounded-xl border border-[#E8EEF5] bg-white p-4">
+                    <label htmlFor="governance-source-link" className="mb-1 block text-sm font-semibold text-[#344054]">
+                        Source links
+                    </label>
+                    <p className="mb-2 text-xs text-[#667085]">
+                        The page(s) where you found this governance information — add as many as needed.
+                    </p>
+                    {canEdit ? (
+                        <div className="flex items-center gap-2">
+                            <Input
+                                id="governance-source-link"
+                                value={linkInput}
+                                onChange={(event) => setLinkInput(event.target.value)}
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Enter') {
+                                        event.preventDefault();
+                                        addLink();
+                                    }
+                                }}
+                                placeholder="https://example.org/about/board"
+                            />
+                            <Button type="button" variant="outline" onClick={addLink} disabled={!linkInput.trim()}>
+                                Add
+                            </Button>
+                        </div>
+                    ) : null}
+                    {links.length > 0 ? (
+                        <ul className="mt-3 flex flex-col gap-2">
+                            {links.map((url, index) => (
+                                <li
+                                    key={`${url}-${index}`}
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E4EAF2] bg-[#F8FAFC] px-3 py-2"
+                                >
+                                    <a
+                                        href={url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="flex min-w-0 items-center gap-1.5 truncate text-sm text-[#266DD3] hover:underline"
+                                    >
+                                        <LinkIcon className="h-3.5 w-3.5 shrink-0" />
+                                        <span className="truncate">{url}</span>
+                                    </a>
+                                    {canEdit ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => removeLink(index)}
+                                            className="shrink-0 rounded-full p-1 text-[#98A2B3] hover:bg-[#EEF2F6] hover:text-[#B42318]"
+                                            aria-label={`Remove ${url}`}
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                        </button>
+                                    ) : null}
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="mt-2 text-xs text-[#98A2B3]">No links added yet.</p>
+                    )}
                 </div>
             </div>
 

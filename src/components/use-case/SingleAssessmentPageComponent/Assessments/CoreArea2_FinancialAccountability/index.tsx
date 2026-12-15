@@ -425,8 +425,6 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
         setScrollTargetId(question.code)
     }, [formDefinition, questionFromUrl, isLoading])
 
-    if (!formDefinition) return <div>Form not found for location: {location}</div>
-
     const validateRequiredAnswers = () => {
         if (!formDefinition) return false
 
@@ -546,6 +544,8 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
             localStorage.removeItem(`assessment-form-data-${charityId}-core-area-2`)
         }
     }
+
+    if (!formDefinition) return <div>Form not found for location: {location}</div>
 
     if (isLoading) {
         return (

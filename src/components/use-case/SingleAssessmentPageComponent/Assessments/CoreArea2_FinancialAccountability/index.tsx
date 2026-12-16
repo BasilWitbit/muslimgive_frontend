@@ -429,11 +429,10 @@ const CoreArea2: FC<IProps> = ({ location = 'united-states', charityId, currentU
         if (!formDefinition) return false
 
         const missing = formDefinition.questions.filter((q) => {
-            if (!q.required) return false
+            // Figures can be unavailable, and the percentages are calculated from them.
+            if (!q.required || q.type === 'number') return false
             const val = formData[q.code]
-            if (val === undefined || val === null || val === '') return true
-            if (q.type === 'number' && Number.isNaN(Number(val))) return true
-            return false
+            return val === undefined || val === null || val === ''
         })
 
         if (missing.length > 0) {

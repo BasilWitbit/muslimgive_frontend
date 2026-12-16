@@ -316,7 +316,7 @@ export default function FinanceAssessmentTable({
                           <div className="flex flex-col gap-0.5">
                             <span className="text-[13px] font-medium leading-snug text-[#1A2332]">
                               {short}
-                              {q.required ? (
+                              {q.required && q.type !== 'number' ? (
                                 <span className="ml-1 text-[#E11D48]">*</span>
                               ) : null}
                             </span>
@@ -438,7 +438,6 @@ function AmountRow({
       <td className="border-b border-[#F0F3F8] px-4 py-3 align-middle">
         <span className="text-[13px] font-medium leading-snug text-[#1A2332]">
           {label}
-          <span className="ml-1 text-[#E11D48]">*</span>
         </span>
       </td>
       <td className="border-b border-[#F0F3F8] px-3 py-2 align-middle">
@@ -598,7 +597,6 @@ function FxRateRow({
         <div className="flex flex-col gap-0.5">
           <span className="text-[13px] font-medium leading-snug text-[#1A2332]">
             Foreign exchange rate to USD
-            <span className="ml-1 text-[#E11D48]">*</span>
           </span>
           <span className="line-clamp-1 text-[11px] text-[#9AA8BA]">
             Used to convert local-currency figures to USD. Scoring always uses local currency.
@@ -694,6 +692,39 @@ function FxRateRow({
   )
 }
 
+function DateInput({
+  value,
+  onCommit,
+  ...props
+}: {
+  value: string
+  onCommit: (value: Date | null) => void
+} & Omit<React.ComponentProps<'input'>, 'value' | 'onChange' | 'onBlur' | 'type'>) {
+  // Holds the half-typed date, so the form can't reset the box mid-typing.
+  const [draft, setDraft] = useState(value)
+
+  React.useEffect(() => setDraft(value), [value])
+
+  return (
+    <input
+      {...props}
+      type="date"
+      max="9999-12-31"
+      value={draft}
+      onChange={(event) => {
+        const next = event.target.value
+        setDraft(next)
+        if (!next) return onCommit(null)
+        const [year, month, day] = next.split('-').map(Number)
+        // While typing 2024 the year is briefly 2, 20, then 202. Wait for all 4 digits.
+        if (year >= 1000) onCommit(new Date(year, month - 1, day))
+      }}
+      // Left with an unfinished year: go back to the last saved date.
+      onBlur={() => setDraft(value)}
+    />
+  )
+}
+
 function SheetValueCell({
   question,
   value,
@@ -775,15 +806,11 @@ function SheetValueCell({
       : ''
     return (
       <div>
-        <input
+        <DateInput
           aria-label={question.label}
-          type="date"
           value={dateValue}
           onFocus={onActivate}
-          onChange={(event) => {
-            const [year, month, day] = event.target.value.split('-').map(Number)
-            onChange(event.target.value ? new Date(year, month - 1, day) : null)
-          }}
+          onCommit={onChange}
           disabled={disabled}
           className={cn(inputClass, dateError && 'border-red-300')}
         />

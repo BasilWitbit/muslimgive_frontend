@@ -86,6 +86,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
     const [view, setView] = useState<ViewsType>('tabular');
     const [openBulkEmailModal, setOpenBulkEmailModal] = useState(false)
     const [charities, setCharities] = useState<SingleCharityType[]>([])
+    const [charitiesResultTotal, setCharitiesResultTotal] = useState(0)
     const [isLoading, setIsLoading] = useState(true)
     const hasLoadedOnceRef = useRef(false)
     const { isNavigating: isRouteNavigating } = useRouteLoader()
@@ -198,7 +199,8 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
 
             if (res.ok && res.payload?.data?.data?.charities) {
                 // Map backend data to SingleCharityType
-                const rawCharities = res.payload.data.data.charities;
+                const resultData = res.payload.data.data;
+                const rawCharities = resultData.charities;
                 console.log('🔍 Raw charities from API (first 3):', rawCharities.slice(0, 3).map((c: any) => ({
                     name: c.name,
                     communication: c.communication,
@@ -206,13 +208,16 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                 })))
                 const mapped: SingleCharityType[] = Array.isArray(rawCharities) ? rawCharities.map(mapCharity) : [];
                 setCharities(mapped)
+                setCharitiesResultTotal(Number(resultData.meta?.total ?? mapped.length))
             } else {
                 toast.error(res.message || "Failed to fetch charities")
+                setCharitiesResultTotal(0)
             }
 
         } catch (error) {
             console.error(error)
             toast.error("An error occurred while fetching charities")
+            setCharitiesResultTotal(0)
         } finally {
             setIsLoading(false)
         }
@@ -319,9 +324,37 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
         ))
         : charities
 
+    const hasActiveFilters = Boolean(
+        queryInput.trim() || statusFilters.length || categoryFilters.length || countryFilter ||
+        zakatFilter !== undefined || islamicFilter !== undefined ||
+        Object.keys(assessmentProgressFilters).length || normalizedTeamMemberFilter,
+    )
+    const matchingCharityCount = normalizedTeamMemberFilter ? searchedRows.length : charitiesResultTotal
+    const selectedStatusLabels = statusFilters
+        .map((status) => STATUS_KEYS.find((item) => item.id === status)?.label)
+        .filter((label): label is string => Boolean(label))
+    const filteredCountLabel = selectedStatusLabels.length === 1
+        ? `${selectedStatusLabels[0]} charities`
+        : selectedStatusLabels.length > 1
+            ? 'charities matching selected statuses'
+            : 'charities matching the selected filters'
+
 
     return (
         <div className="space-y-5 pb-6">
+            {hasActiveFilters ? (
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#D8E7FA] bg-[#F4F8FE] px-4 py-3 text-sm text-[#344054]">
+                    <span className="font-semibold tabular-nums text-[#185ABC]">
+                        {isLoading ? 'Counting…' : matchingCharityCount.toLocaleString()}
+                    </span>
+                    <span>{isLoading ? 'charities matching your filters' : filteredCountLabel}</span>
+                    {selectedStatusLabels.map((label) => (
+                        <span key={label} className="rounded-full border border-[#D7E2F0] bg-white px-2.5 py-1 text-xs font-medium text-[#475467]">
+                            {label}
+                        </span>
+                    ))}
+                </div>
+            ) : null}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <StatCard
                     title="Total Charities"

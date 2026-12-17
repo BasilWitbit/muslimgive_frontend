@@ -12,7 +12,6 @@ export default function LoginPageComponent({ continueTo = '/' }: { continueTo?: 
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const isDisabled = !email || !password;
     const [showErrors, setShowErrors] = useState(false);
 
     useEffect(() => {
@@ -35,6 +34,8 @@ export default function LoginPageComponent({ continueTo = '/' }: { continueTo?: 
                     label="Email"
                     placeholder="Enter Your Email"
                     value={email}
+                    autoComplete="username"
+                    required
                     onChange={(e) => { setEmail(e.target.value); setShowErrors(false); }}
                 />
                 {showErrors ? state?.errors?.email && (
@@ -50,6 +51,8 @@ export default function LoginPageComponent({ continueTo = '/' }: { continueTo?: 
                     label="Password"
                     placeholder="Enter Your Password"
                     value={password}
+                    autoComplete="current-password"
+                    required
                     onChange={(e) => { setPassword(e.target.value); setShowErrors(false); }}
                 />
                 {showErrors ? state?.errors?.password && (
@@ -68,7 +71,7 @@ export default function LoginPageComponent({ continueTo = '/' }: { continueTo?: 
                 </div>
             )}
 
-            <Button className="w-full" variant="primary" type="submit" disabled={isDisabled || pending} loading={pending}>
+            <Button className="w-full" variant="primary" type="submit" disabled={pending} loading={pending}>
                 Login
             </Button>
         </AuthScreenLayoutComponent>

@@ -87,8 +87,10 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
     const [openBulkEmailModal, setOpenBulkEmailModal] = useState(false)
     const [charities, setCharities] = useState<SingleCharityType[]>([])
     const [charitiesResultTotal, setCharitiesResultTotal] = useState(0)
+    const [charitiesPage, setCharitiesPage] = useState(1)
     const [isLoading, setIsLoading] = useState(true)
     const hasLoadedOnceRef = useRef(false)
+    const charitiesRequestIdRef = useRef(0)
     const { isNavigating: isRouteNavigating } = useRouteLoader()
     usePageNavigationDismiss(isLoading)
     const [openDeletedModal, setOpenDeletedModal] = useState(false)
@@ -181,10 +183,12 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
         auditTimeline: c.auditTimeline ?? null,
     })
 
-    const fetchCharities = async (search: string, filters: any = {}) => {
-        setIsLoading(true)
+    const fetchCharities = async (search: string, filters: any = {}, page = 1) => {
+        const requestId = ++charitiesRequestIdRef.current
+        setIsLoading(charities.length === 0)
         try {
             const res = await listCharitiesAction({
+                page,
                 search,
                 status: filters.status,
                 categories: filters.categories,
@@ -194,18 +198,15 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                 ...filters.assessmentProgress,
                 sortBy: filters.sortBy,
                 order: filters.order,
-                limit: 100 // High limit for Kanban
+                // The table is paginated by the API so each search only loads one small page.
+                limit: view === 'kanban' ? 100 : 10,
             })
 
+            if (requestId !== charitiesRequestIdRef.current) return
             if (res.ok && res.payload?.data?.data?.charities) {
                 // Map backend data to SingleCharityType
                 const resultData = res.payload.data.data;
                 const rawCharities = resultData.charities;
-                console.log('🔍 Raw charities from API (first 3):', rawCharities.slice(0, 3).map((c: any) => ({
-                    name: c.name,
-                    communication: c.communication,
-                    auditTimeline: c.auditTimeline,
-                })))
                 const mapped: SingleCharityType[] = Array.isArray(rawCharities) ? rawCharities.map(mapCharity) : [];
                 setCharities(mapped)
                 setCharitiesResultTotal(Number(resultData.meta?.total ?? mapped.length))
@@ -215,11 +216,12 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
             }
 
         } catch (error) {
+            if (requestId !== charitiesRequestIdRef.current) return
             console.error(error)
             toast.error("An error occurred while fetching charities")
             setCharitiesResultTotal(0)
         } finally {
-            setIsLoading(false)
+            if (requestId === charitiesRequestIdRef.current) setIsLoading(false)
         }
     }
 
@@ -281,7 +283,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                     assessmentProgress: assessmentProgressFilters,
                     sortBy,
                     order,
-                })
+                }, charitiesPage)
             } else {
                 toast.error(res.message || 'Failed to restore charity')
             }
@@ -303,7 +305,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
             assessmentProgress: assessmentProgressFilters,
             sortBy,
             order
-        })
+        }, charitiesPage)
 
         if (!hasLoadedOnceRef.current) {
             hasLoadedOnceRef.current = true
@@ -311,8 +313,12 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
             return
         }
 
-        const handler = setTimeout(loadCharities, 800)
+        const handler = setTimeout(loadCharities, queryInput.trim() ? 300 : 100)
         return () => clearTimeout(handler)
+    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, sortBy, order, charitiesPage, view])
+
+    useEffect(() => {
+        setCharitiesPage(1)
     }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, sortBy, order])
 
     // Charity name search is server-side; assignment member search is applied to the
@@ -595,7 +601,14 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                         {view === "kanban" ? (
                             <KanbanView charities={searchedRows} projectManagers={assignmentCandidatesByRole?.projectManager ?? []} />
                         ) : null}
-                        {view === "tabular" ? <TabularView charities={searchedRows} assignmentCandidatesByRole={assignmentCandidatesByRole} onRefresh={() => fetchCharities(queryInput, { status: statusFilters.length ? statusFilters : undefined, categories: categoryFilters.length ? categoryFilters : undefined, countryCode: countryFilter, zakat: zakatFilter, islamic: islamicFilter, assessmentProgress: assessmentProgressFilters, sortBy, order })} /> : null}
+                        {view === "tabular" ? <TabularView
+                            charities={searchedRows}
+                            page={charitiesPage}
+                            totalCount={charitiesResultTotal}
+                            onPageChange={setCharitiesPage}
+                            assignmentCandidatesByRole={assignmentCandidatesByRole}
+                            onRefresh={() => fetchCharities(queryInput, { status: statusFilters.length ? statusFilters : undefined, categories: categoryFilters.length ? categoryFilters : undefined, countryCode: countryFilter, zakat: zakatFilter, islamic: islamicFilter, assessmentProgress: assessmentProgressFilters, sortBy, order }, charitiesPage)}
+                        /> : null}
                     </>
                 ) : null}
             </div>

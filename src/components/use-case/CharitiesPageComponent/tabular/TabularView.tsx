@@ -62,6 +62,9 @@ type AssignRoleState = {
 
 type Props = {
     charities: SingleCharityType[]
+    page: number
+    totalCount: number
+    onPageChange: (page: number) => void
     onRefresh?: () => void
     assignmentCandidatesByRole?: AssignmentCandidatesByRole
 }
@@ -175,18 +178,16 @@ function parseMonths(totalDuration?: string) {
     return num // assume months
 }
 
-const TabularView: FC<Props> = ({ charities, onRefresh, assignmentCandidatesByRole }) => {
+const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onRefresh, assignmentCandidatesByRole }) => {
     const assignmentCandidates = assignmentCandidatesByRole ?? {
         projectManager: [],
         financeAssessor: [],
         zakatAssessor: [],
         readOnly: [],
     }
-    const [page, setPage] = React.useState(1)
-    const [rowsPerPage, setRowsPerPage] = React.useState(10)
+    const rowsPerPage = 10
     const searchParams = useSearchParams()
     const focusCharityId = searchParams.get('focusCharity')
-    const [rowsPerPageLoaded, setRowsPerPageLoaded] = React.useState(false)
     const focusAppliedRef = React.useRef<string | null>(null)
     const focusScrollPendingRef = React.useRef<string | null>(null)
 
@@ -218,19 +219,11 @@ const TabularView: FC<Props> = ({ charities, onRefresh, assignmentCandidatesByRo
     const canViewCharityOverview = isAllowed({ anyOf: [PERMISSIONS.VIEW_CHARITY_OVERVIEW, PERMISSIONS.AUDIT_CHARITY_SUMMARY_VIEW, PERMISSIONS.AUDIT_CHARITY_VIEW] })
 
     React.useEffect(() => {
-        const savedRowsPerPage = window.localStorage.getItem('charities.rowsPerPage')
-        if (savedRowsPerPage && ['10', '25', '50', '100'].includes(savedRowsPerPage)) {
-            setRowsPerPage(Number(savedRowsPerPage))
-        }
-        setRowsPerPageLoaded(true)
-    }, [])
-
-    React.useEffect(() => {
-        if (!rowsPerPageLoaded || !focusCharityId || focusAppliedRef.current === focusCharityId || charities.length === 0) return
+        if (!focusCharityId || focusAppliedRef.current === focusCharityId || charities.length === 0) return
         const charityIndex = charities.findIndex((charity) => charity.id === focusCharityId)
         if (charityIndex < 0) return
         focusAppliedRef.current = focusCharityId
-        setPage(Math.floor(charityIndex / rowsPerPage) + 1)
+        onPageChange(Math.floor(charityIndex / rowsPerPage) + 1)
         setExpandedId(focusCharityId)
         focusScrollPendingRef.current = focusCharityId
         setLoadingId(focusCharityId)
@@ -244,7 +237,7 @@ const TabularView: FC<Props> = ({ charities, onRefresh, assignmentCandidatesByRo
             })
             .catch(() => setReviewsCache((current) => ({ ...current, [focusCharityId]: null })))
             .finally(() => setLoadingId(null))
-    }, [charities, focusCharityId, rowsPerPage, rowsPerPageLoaded])
+    }, [charities, focusCharityId, rowsPerPage, onPageChange])
 
     React.useEffect(() => {
         const charityId = focusScrollPendingRef.current
@@ -410,17 +403,11 @@ const TabularView: FC<Props> = ({ charities, onRefresh, assignmentCandidatesByRo
         }
     }
 
-    const total = charities.length
-    const totalPages = Math.max(1, Math.ceil(total / rowsPerPage))
-
-    React.useEffect(() => {
-        if (page > totalPages) setPage(totalPages)
-    }, [totalPages, page])
-
     const start = (page - 1) * rowsPerPage
-    const end = Math.min(start + rowsPerPage, total)
+    const end = Math.min(start + charities.length, totalCount)
+    const totalPages = Math.max(1, Math.ceil(totalCount / rowsPerPage))
 
-    const pageItems = charities.slice(start, end)
+    const pageItems = charities
     const allPageItemsSelected = pageItems.length > 0 && pageItems.every((charity) => selectedCharityIds.includes(charity.id))
     const togglePageSelection = (checked: boolean) => {
         const pageIds = pageItems.map((charity) => charity.id)
@@ -1060,32 +1047,16 @@ const TabularView: FC<Props> = ({ charities, onRefresh, assignmentCandidatesByRo
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8EEF5] bg-[#FAFBFC] px-4 py-3 text-sm text-[#667085]">
                 <div className="flex items-center gap-2">
-                    <span className="font-medium">Rows per page:</span>
-                    <Select value={String(rowsPerPage)} onValueChange={(v) => {
-                        const nextRowsPerPage = Number(v)
-                        setRowsPerPage(nextRowsPerPage)
-                        window.localStorage.setItem('charities.rowsPerPage', String(nextRowsPerPage))
-                        setPage(1)
-                    }}>
-                        <SelectTrigger size="sm" className="h-9 rounded-xl border-[#DDE7F3] bg-white">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="10">10</SelectItem>
-                            <SelectItem value="25">25</SelectItem>
-                            <SelectItem value="50">50</SelectItem>
-                            <SelectItem value="100">100</SelectItem>
-                        </SelectContent>
-                    </Select>
+                    <span>Showing 10 charities per page</span>
                 </div>
 
-                <div className="font-medium text-[#344054]">{`${start + 1}-${end} of ${total}`}</div>
+                <div className="font-medium text-[#344054]">{totalCount === 0 ? '0 charities' : `${start + 1}-${end} of ${totalCount}`}</div>
 
                 <div className="flex items-center gap-1">
-                    <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-[#DDE7F3] bg-white" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}>
+                    <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-[#DDE7F3] bg-white" onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page <= 1}>
                         <ChevronLeft className="h-4 w-4" />
                     </Button>
-                    <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-[#DDE7F3] bg-white" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+                    <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-[#DDE7F3] bg-white" onClick={() => onPageChange(Math.min(totalPages, page + 1))} disabled={page >= totalPages}>
                         <ChevronRight className="h-4 w-4" />
                     </Button>
                 </div>

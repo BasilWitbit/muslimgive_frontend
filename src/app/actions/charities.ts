@@ -3,6 +3,7 @@
 import { _delete, _get, _getWithAccessToken, _patch, _post, authAdapter } from "@/auth";
 import { ResponseType } from "../lib/definitions";
 import type { CountriesInKebab } from "@/components/common/CountrySelectComponent/countries.types";
+import type { FinalRatingSummary } from "@/lib/audit-scoring";
 import { unstable_cache } from 'next/cache';
 
 /**
@@ -318,6 +319,17 @@ export const approveCharityAction = async (charityId: string): Promise<ResponseT
  */
 export const getCharityReportAction = async (charityId: string): Promise<ResponseType> => {
     return await _get(`/charities/${charityId}/report`);
+}
+
+/**
+ * Final rating exactly as shown on the charity report. Returns only the rating,
+ * so area scores the viewer may not see never reach the browser.
+ */
+export const getCharityFinalRatingAction = async (charityId: string): Promise<FinalRatingSummary | null> => {
+    const res = await getCharityReportAction(charityId);
+    const finalRating = res.ok ? res.payload?.data?.data?.summary?.finalRating : null;
+    if (!finalRating) return null;
+    return { rating: finalRating.rating, totalScore: finalRating.totalScore ?? null };
 }
 
 /**

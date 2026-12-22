@@ -15,7 +15,7 @@ import Preview from '@/components/use-case/SingleAssessmentPageComponent/Assessm
 import { AUDIT_DEFINITIONS } from '@/components/use-case/SingleAssessmentPageComponent/ASSESSMENT_DEFINITIONS'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { kebabToTitle } from '@/lib/helpers'
-import { getCharityAction } from '@/app/actions/charities'
+import { getCharityAction, getCharityFinalRatingAction } from '@/app/actions/charities'
 import { useCharityAssessmentNavigationDismiss } from '@/hooks/use-page-navigation'
 import { useCharityNavigation } from '@/hooks/use-charity-navigation'
 import { Button } from '@/components/ui/button'
@@ -28,7 +28,7 @@ import {
     getOverallDisplayScore,
     getZakatDisplayScores,
 } from '@/lib/audit-score-display'
-import { computeRatingBand } from '@/lib/audit-scoring'
+import type { FinalRatingSummary } from '@/lib/audit-scoring'
 import RatingBandBadge from '@/components/common/RatingBandBadge'
 
 type CoreAreaReview = {
@@ -93,6 +93,27 @@ const overallStatusMeta = {
     completed: { label: 'Completed', bg: '#ECFDF5', text: '#047857', border: '#6EE7B7' },
 } as const
 
+/** Uses the saved final rating; asks the report when it was never saved or the revenue check changed since. */
+const loadFinalRating = async (charityId: string, charity: any): Promise<FinalRatingSummary | null> => {
+    const saved: FinalRatingSummary | null = charity.finalRating
+        ? { rating: charity.finalRating, totalScore: charity.finalRatingScore ?? null }
+        : null
+    const summary = charity.reviews?.summary
+    const allAreasComplete = Boolean(summary) && summary.completed >= summary.total
+    const revenueBelowMinimum = charity.revenueThresholdBand === 'below' && !charity.eligibilityRevenueOverride
+
+    const isMissing = !saved && (allAreasComplete || revenueBelowMinimum)
+    const isOutdated = saved !== null && (saved.rating === 'Not Assessed') !== revenueBelowMinimum
+    if (!isMissing && !isOutdated) return saved
+
+    try {
+        return await getCharityFinalRatingAction(charityId)
+    } catch (error) {
+        console.error('Error fetching final rating:', error)
+        return null
+    }
+}
+
 const AssessmentHistoryPage = () => {
     const searchParams = useSearchParams()
     const openEditHistory = searchParams.get('section') === 'edit-history'
@@ -100,7 +121,7 @@ const AssessmentHistoryPage = () => {
     const [reviews, setReviews] = useState<CharityReviews | null>(null)
     const [charityTitle, setCharityTitle] = useState('')
     const [overallScorePercent, setOverallScorePercent] = useState<number | null>(null)
-    const [overallScoreResult, setOverallScoreResult] = useState<'pass' | 'fail' | null>(null)
+    const [finalRating, setFinalRating] = useState<FinalRatingSummary | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     const [country, setCountry] = useState<'united-kingdom' | 'united-states' | 'canada'>('united-states')
     const [isBackPending, startBackTransition] = useTransition()
@@ -127,11 +148,7 @@ const AssessmentHistoryPage = () => {
                             ? charityData.overallScorePercent
                             : null,
                     )
-                    setOverallScoreResult(
-                        charityData.overallScoreResult === 'pass' || charityData.overallScoreResult === 'fail'
-                            ? charityData.overallScoreResult
-                            : null,
-                    )
+                    setFinalRating(await loadFinalRating(charityId, charityData))
                     const raw = String(charityData.countryCode || 'united-states').toLowerCase()
                     const normalized = raw === 'uk' || raw === 'united kingdom' || raw === 'united-kingdom'
                         ? 'united-kingdom'
@@ -209,22 +226,25 @@ const AssessmentHistoryPage = () => {
     const overallSummary = useMemo(() => {
         if (!reviews) return null
 
-        const overallScore = getOverallDisplayScore(reviews, overallScorePercent)
+        const notAssessed = finalRating?.rating === 'Not Assessed'
+        const overallScore = finalRating?.totalScore ?? getOverallDisplayScore(reviews, overallScorePercent)
         const allAreasComplete = reviews.summary.completed >= reviews.summary.total
-        const isFinal = allAreasComplete && overallScore !== null
+        const isFinal = allAreasComplete && overallScore !== null && !notAssessed
         const hasStarted = [reviews.core1, reviews.core2, reviews.core3, reviews.core4].some((area) =>
             area != null && ['in_progress', 'draft', 'submitted', 'completed'].includes(area.status),
         )
 
         return {
             score: isFinal ? overallScore : null,
-            ratingBand: !isFinal || overallScore === null ? null : computeRatingBand(overallScore / 10),
+            rating: isFinal || notAssessed ? finalRating?.rating ?? null : null,
             statusKey: allAreasComplete ? 'completed' as const : hasStarted ? 'inProgress' as const : 'notStarted' as const,
-            statusHint: isFinal
-                ? 'Weighted total across all core areas.'
-                : 'Overall score unlocks when every required core area has a score.',
+            statusHint: notAssessed
+                ? 'Revenue is below the country minimum, so no rating is given.'
+                : isFinal
+                    ? 'Weighted total across all core areas. The rating also depends on the mandatory checks.'
+                    : 'Overall score unlocks when every required core area has a score.',
         }
-    }, [reviews, overallScorePercent, overallScoreResult])
+    }, [reviews, overallScorePercent, finalRating])
 
     if (isLoading) {
         return <AssessmentHistoryLoader />
@@ -373,7 +393,11 @@ const AssessmentHistoryPage = () => {
                                         <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#98A2B3] md:hidden">
                                             Rating
                                         </span>
-                                        <RatingBandBadge ratingBand={overallSummary.ratingBand} />
+                                        {overallSummary.rating === 'Not Assessed' ? (
+                                            <span className="text-xs font-semibold text-[#475467]">Not Assessed</span>
+                                        ) : (
+                                            <RatingBandBadge ratingBand={overallSummary.rating} />
+                                        )}
                                     </div>
 
                                     <div className="md:col-start-5 md:text-center">

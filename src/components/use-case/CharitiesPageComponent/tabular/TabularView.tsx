@@ -612,9 +612,9 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onR
                                     <TableCell className={cn(bodyCell, 'max-w-0')}>
                                         <span
                                             className="block truncate text-[10px] text-[#344054]"
-                                            title={formatDate(c.firstAssignedAt ?? c.createdAt)}
+                                            title={c.firstAssignedAt ? formatDate(c.firstAssignedAt) : 'Not assigned yet'}
                                         >
-                                            {formatDate(c.firstAssignedAt ?? c.createdAt)}
+                                            {c.firstAssignedAt ? formatDate(c.firstAssignedAt) : '—'}
                                         </span>
                                     </TableCell>
 

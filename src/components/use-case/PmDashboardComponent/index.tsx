@@ -15,6 +15,8 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { usePageNavigationDismiss } from '@/hooks/use-page-navigation'
 import { cn } from '@/lib/utils'
+import { usePermissions } from '@/components/common/permissions-provider'
+import { PERMISSIONS } from '@/lib/permissions-config'
 import StatusPill from '@/components/common/StatusPill'
 import { StatCard, STAT_TONES } from '@/components/common/StatCard'
 import { CHARITY_STATUS_LABELS } from '@/components/use-case/SingleCharityPageComponent/CharityDetailPremium'
@@ -289,6 +291,24 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
     const router = useRouter()
     const pathname = usePathname()
     const searchParams = useSearchParams()
+    const { me, isAdmin, isAllowed } = usePermissions()
+    const roleSlugs = useMemo(
+        () => new Set((me?.roles ?? []).map((role) => String(role).toLowerCase())),
+        [me?.roles],
+    )
+    const canEditAllAssessmentAreas = isAdmin
+        || isAllowed({ anyOf: [PERMISSIONS.CHARITY_MANAGE] })
+        || ['operation-manager', 'operations-manager', 'project-manager'].some((role) => roleSlugs.has(role))
+    const canEditAssessmentArea = useCallback((area: AuditCoreAreaKey) => {
+        if (canEditAllAssessmentAreas) return true
+        if (area === 'core1' || area === 'core4') return roleSlugs.has('project-manager')
+        if (area === 'core2') {
+            return ['finance-assessor', 'financial-assessor', 'finance-auditor', 'financial-auditor']
+                .some((role) => roleSlugs.has(role))
+        }
+        return ['zakat-assessor', 'zakat-auditor', 'zakah-assessor', 'zakah-auditor']
+            .some((role) => roleSlugs.has(role))
+    }, [canEditAllAssessmentAreas, roleSlugs])
     const listSectionRef = useRef<HTMLElement | null>(null)
 
     const [metrics, setMetrics] = useState<DashboardMetrics | null>(initialMetrics)
@@ -701,10 +721,10 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                 toggleable: true,
                 cell: (row) => (
                     <div className="grid w-full grid-cols-4 gap-1.5">
-                        <ScoreCell row={row} area="core1" compact />
-                        <ScoreCell row={row} area="core2" compact />
-                        <ScoreCell row={row} area="core3" compact />
-                        <ScoreCell row={row} area="core4" compact />
+                        <ScoreCell row={row} area="core1" compact canOpen={canEditAssessmentArea('core1')} />
+                        <ScoreCell row={row} area="core2" compact canOpen={canEditAssessmentArea('core2')} />
+                        <ScoreCell row={row} area="core3" compact canOpen={canEditAssessmentArea('core3')} />
+                        <ScoreCell row={row} area="core4" compact canOpen={canEditAssessmentArea('core4')} />
                     </div>
                 ),
             },
@@ -825,7 +845,7 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                 ),
             },
         ],
-        [],
+        [canEditAssessmentArea],
     )
 
     const TOGGLEABLE_COLUMNS = useMemo(
@@ -1700,10 +1720,12 @@ function ScoreCell({
     row,
     area,
     compact = false,
+    canOpen = false,
 }: {
     row: AssessmentRow
     area: AuditCoreAreaKey
     compact?: boolean
+    canOpen?: boolean
 }) {
     const review = row.reviews[area]
     const displayMax =
@@ -1742,20 +1764,38 @@ function ScoreCell({
     const tooltip = `View ${AUDIT_AREA_LABELS[area]} details — ${ratingBand ?? 'outcome pending'} (${formatAuditScore(score)}/${displayMax})`
 
     if (compact) {
-        return (
-            <Link
-                href={href}
-                className="inline-flex h-11 w-full flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 font-mono text-xs font-semibold tabular-nums transition-opacity hover:opacity-80"
-                style={{ backgroundColor: style.bg, color: style.text }}
-                title={tooltip}
-            >
+        const content = (
+            <>
                 <span className="whitespace-nowrap">{formatAuditScore(score)}/{displayMax}</span>
                 {outcomeLabel ? (
                     <span className="whitespace-nowrap text-[10px] font-semibold uppercase leading-none tracking-wide opacity-80">
                         {outcomeLabel}
                     </span>
                 ) : null}
+            </>
+        )
+        const className = 'inline-flex h-11 w-full flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 font-mono text-xs font-semibold tabular-nums'
+        if (!canOpen) {
+            return <span className={className} style={{ backgroundColor: style.bg, color: style.text }} title={`${tooltip} · view only`}>{content}</span>
+        }
+        return (
+            <Link
+                href={href}
+                className={`${className} transition-opacity hover:opacity-80`}
+                style={{ backgroundColor: style.bg, color: style.text }}
+                title={tooltip}
+            >
+                {content}
             </Link>
+        )
+    }
+
+    if (!canOpen) {
+        return (
+            <span className="inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-xs font-mono font-semibold tabular-nums" style={{ backgroundColor: style.bg, color: style.text }} title={`${tooltip} · view only`}>
+                {formatAuditScore(score)}<span className="opacity-60">/{displayMax}</span>
+                {outcomeLabel ? <span className="text-[10px] font-semibold uppercase tracking-wide opacity-80">{outcomeLabel}</span> : null}
+            </span>
         )
     }
 

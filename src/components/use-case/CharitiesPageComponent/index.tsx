@@ -62,17 +62,19 @@ const ASSESSMENT_PROGRESS_FILTERS = [
 type AssessmentProgressKey = typeof ASSESSMENT_PROGRESS_FILTERS[number]['key']
 type AssessmentProgress = 'completed' | 'not-completed'
 
-type SortOptionId = 'most-recent' | 'oldest' | 'highest-progress' | 'lowest-progress'
+type SortOptionId = 'most-recent' | 'oldest' | 'assigned-newest' | 'assigned-oldest' | 'highest-progress' | 'lowest-progress'
 
 const SORT_OPTIONS: Array<{
     id: SortOptionId
     label: string
     description?: string
-    sortBy: 'createdAt' | 'auditsCompleted'
+    sortBy: 'createdAt' | 'auditsCompleted' | 'firstAssignedAt'
     order: 'ASC' | 'DESC'
 }> = [
     { id: 'most-recent', label: 'Date Created: Newest First', sortBy: 'createdAt', order: 'DESC' },
     { id: 'oldest', label: 'Date Created: Oldest First', sortBy: 'createdAt', order: 'ASC' },
+    { id: 'assigned-newest', label: 'Date Assigned: Newest First', sortBy: 'firstAssignedAt', order: 'DESC' },
+    { id: 'assigned-oldest', label: 'Date Assigned: Oldest First', sortBy: 'firstAssignedAt', order: 'ASC' },
     { id: 'highest-progress', label: 'Highest progress', sortBy: 'auditsCompleted', order: 'DESC' },
     { id: 'lowest-progress', label: 'Lowest progress', sortBy: 'auditsCompleted', order: 'ASC' },
 ]
@@ -538,7 +540,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                         />
                         <div className="flex items-center gap-2 md:ml-auto">
                             <Select value={sortOption} onValueChange={(v: SortOptionId) => setSortOption(v)}>
-                                <SelectTrigger className="h-11 w-[180px] rounded-xl border-[#DDE7F3] bg-white">
+                                <SelectTrigger className="h-11 w-[230px] rounded-xl border-[#DDE7F3] bg-white">
                                     <SelectValue placeholder="Sort by" />
                                 </SelectTrigger>
                                 <SelectContent>

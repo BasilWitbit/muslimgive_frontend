@@ -12,7 +12,7 @@ export type ListCharitiesParams = {
     page?: number;
     limit?: number;
     search?: string;
-    sortBy?: 'createdAt' | 'name' | 'updatedAt' | 'auditsCompleted';
+    sortBy?: 'createdAt' | 'name' | 'updatedAt' | 'auditsCompleted' | 'firstAssignedAt';
     order?: 'ASC' | 'DESC';
     status?: string[];
     isActive?: boolean;

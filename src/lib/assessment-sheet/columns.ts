@@ -67,7 +67,7 @@ export const ASSESSMENT_SHEET_COLUMNS: SheetColumn[] = [
     type: 'url',
     width: 200,
     editable: true,
-    field: 'charityCommissionWebsiteUrl',
+    field: 'websiteUrl',
   },
   {
     id: 'taxReturnUrl',
@@ -424,6 +424,7 @@ export type AssessmentSheetRow = {
   name: string
   countryCode: string | null
   registrationNumber: string | null
+  websiteUrl: string | null
   charityCommissionWebsiteUrl: string | null
   financialStatementsUrl: string | null
   taxReturnUrl: string | null
@@ -504,6 +505,7 @@ export function mapCharityToSheetRow(c: Record<string, unknown>): AssessmentShee
     name: String(c.name ?? ''),
     countryCode: (c.countryCode as string) ?? null,
     registrationNumber,
+    websiteUrl: (c.websiteUrl as string) ?? null,
     charityCommissionWebsiteUrl: (c.charityCommissionWebsiteUrl as string) ?? null,
     financialStatementsUrl: (c.financialStatementsUrl as string) ?? null,
     taxReturnUrl,

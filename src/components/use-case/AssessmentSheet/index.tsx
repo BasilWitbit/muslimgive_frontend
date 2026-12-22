@@ -219,7 +219,7 @@ export default function AssessmentSheetPageComponent() {
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 pb-8">
       <SheetToolbar
         title="FA Assessment Sheet"
-        subtitle="Read-only overview. Edit figures from Charities → charity → Assessments → Financial Accountability."
+        subtitle="Identity and documentation links are editable here. Dollar figures and fiscal year end are edited from Charities → charity → Assessments → Financial Accountability."
         saveState={saveState}
         syncedCount={syncedCount}
         totalCount={rows.length}
@@ -232,7 +232,6 @@ export default function AssessmentSheetPageComponent() {
       ) : (
         <AssessmentSheetGrid
           rows={rows}
-          disabled
           onCellCommit={onCellCommit}
           toolbarLeading={
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">

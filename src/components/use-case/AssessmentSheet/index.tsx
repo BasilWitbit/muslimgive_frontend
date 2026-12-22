@@ -1,12 +1,17 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Search, Loader2, FileSpreadsheet } from 'lucide-react'
+import { Search, Loader2, FileSpreadsheet, Upload, X, AlertTriangle } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { listCharitiesAction } from '@/app/actions/charities'
-import { updateAssessmentSheetAction, type UpdateAssessmentSheetPayload } from '@/app/actions/assessment-sheet'
+import {
+  updateAssessmentSheetAction,
+  importFinancialLedgerAction,
+  type UpdateAssessmentSheetPayload,
+  type FinancialLedgerImportResult,
+} from '@/app/actions/assessment-sheet'
 import {
   mapCharityToSheetRow,
   type AssessmentSheetRow,
@@ -16,6 +21,13 @@ import { deriveAssessmentMetrics } from '@/lib/assessment-sheet/financial'
 import { AssessmentSheetGrid } from './AssessmentSheetGrid'
 import { SheetToolbar, type SaveState } from './SheetToolbar'
 import { usePageNavigationDismiss } from '@/hooks/use-page-navigation'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 const toSheetRow = (charity: Record<string, unknown>): AssessmentSheetRow => {
   const row = mapCharityToSheetRow(charity)
@@ -53,6 +65,9 @@ export default function AssessmentSheetPageComponent() {
   const [search, setSearch] = useState('')
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [isExportingLedger, setIsExportingLedger] = useState(false)
+  const [isImporting, setIsImporting] = useState(false)
+  const [importResult, setImportResult] = useState<FinancialLedgerImportResult | null>(null)
+  const importInputRef = useRef<HTMLInputElement | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   usePageNavigationDismiss(loading)
@@ -179,6 +194,27 @@ export default function AssessmentSheetPageComponent() {
     }
   }, [])
 
+  const handleImportFile = useCallback(async (file: File) => {
+    setIsImporting(true)
+    try {
+      const res = await importFinancialLedgerAction(file)
+      if (!res.ok) {
+        toast.error(res.message || 'Import failed. Please try again.')
+        return
+      }
+      const result = res.payload?.data ?? null
+      if (result) {
+        setImportResult(result)
+        toast.success(`${result.matchedCount} charit${result.matchedCount === 1 ? 'y' : 'ies'} updated${result.skipped.length ? `, ${result.skipped.length} skipped` : ''}.`)
+        await load(search)
+      }
+    } catch {
+      toast.error('Import failed. Please try again.')
+    } finally {
+      setIsImporting(false)
+    }
+  }, [load, search])
+
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 pb-8">
       <SheetToolbar
@@ -228,10 +264,108 @@ export default function AssessmentSheetPageComponent() {
                 )}
                 Full Financial Ledger (CSV)
               </Button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".xlsx"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (file) void handleImportFile(file)
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => importInputRef.current?.click()}
+                disabled={isImporting}
+                className="h-9 gap-1.5 rounded-xl border-[#D9E8FB] bg-[#F5F9FF] px-3 text-xs font-semibold text-[#266DD3] shadow-sm hover:bg-[#EAF2FF]"
+                title="Load the 'Zakah Advisor Upload' spreadsheet onto matching charities — writes the figures and completes their Financial Accountability assessment."
+              >
+                {isImporting ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Upload className="size-3.5" />
+                )}
+                Upload Sheet
+              </Button>
             </div>
           }
         />
       )}
+
+      <Dialog open={Boolean(importResult)} onOpenChange={(open) => !open && setImportResult(null)}>
+        <DialogContent className="max-h-[80vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Import result</DialogTitle>
+            <DialogDescription>
+              {importResult ? (
+                <>
+                  {importResult.matchedCount} charit{importResult.matchedCount === 1 ? 'y' : 'ies'} updated
+                  {importResult.skipped.length ? `, ${importResult.skipped.length} skipped` : ''}.
+                </>
+              ) : null}
+            </DialogDescription>
+          </DialogHeader>
+
+          {importResult?.skipped.length ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-amber-800">
+                <AlertTriangle className="size-3.5" /> Skipped — needs manual review
+              </p>
+              <ul className="flex flex-col gap-1">
+                {importResult.skipped.map((s, i) => (
+                  <li key={i} className="text-xs text-amber-800">
+                    <span className="font-medium">{s.name}</span> — {s.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {importResult?.changes.length ? (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#98A2B3]">
+                Changed fields ({importResult.changes.length})
+              </p>
+              <div className="overflow-hidden rounded-xl border border-[#E8EEF5]">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-[#FAFBFC] text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-[#98A2B3]">
+                      <th className="border-b border-[#EEF2F6] px-3 py-2">Charity</th>
+                      <th className="border-b border-[#EEF2F6] px-3 py-2">Field</th>
+                      <th className="border-b border-[#EEF2F6] px-3 py-2">Was</th>
+                      <th className="border-b border-[#EEF2F6] px-3 py-2">Now</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {importResult.changes.map((c, i) => (
+                      <tr key={i} className="odd:bg-white even:bg-[#FAFBFC]">
+                        <td className="border-b border-[#EEF2F6] px-3 py-2 font-medium text-[#344054]">{c.charityName}</td>
+                        <td className="border-b border-[#EEF2F6] px-3 py-2 text-[#667085]">{c.field}</td>
+                        <td className="border-b border-[#EEF2F6] px-3 py-2 text-rose-700 line-through decoration-rose-300">
+                          {c.before === null || c.before === undefined ? '—' : String(c.before)}
+                        </td>
+                        <td className="border-b border-[#EEF2F6] px-3 py-2 font-medium text-emerald-700">
+                          {c.after === null || c.after === undefined ? '—' : String(c.after)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : importResult && !importResult.skipped.length ? (
+            <p className="text-xs text-[#98A2B3]">No fields changed — everything already matched the sheet.</p>
+          ) : null}
+
+          <Button type="button" variant="outline" className="mt-2 self-end" onClick={() => setImportResult(null)}>
+            <X className="mr-1.5 size-3.5" /> Close
+          </Button>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

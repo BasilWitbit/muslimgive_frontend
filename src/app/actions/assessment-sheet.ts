@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 
 export type UpdateAssessmentSheetPayload = {
   name?: string
+  websiteUrl?: string | null
   charityCommissionWebsiteUrl?: string | null
   financialStatementsUrl?: string | null
   ukCharityCommissionUrl?: string | null
@@ -70,4 +71,30 @@ export const getAssessmentSheetCharityAction = async (charityId: string): Promis
 
 export const getAssessmentSheetUsdPreviewAction = async (charityId: string): Promise<ResponseType> => {
   return await _get(`/charities/${charityId}/assessment-sheet/usd-preview`)
+}
+
+export type FinancialLedgerImportChange = {
+  charityId: string
+  charityName: string
+  field: string
+  before: unknown
+  after: unknown
+}
+
+export type FinancialLedgerImportResult = {
+  matchedCount: number
+  matched: Array<{ charityId: string; charityName: string }>
+  skipped: Array<{ name: string; reason: string }>
+  changes: FinancialLedgerImportChange[]
+}
+
+/** POST /charities/financial-ledger/import — bulk-loads a "Zakah Advisor Upload" workbook onto existing charities. */
+export const importFinancialLedgerAction = async (file: File): Promise<ResponseType<FinancialLedgerImportResult>> => {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await _post(`/charities/financial-ledger/import`, formData)
+  if (res.ok) {
+    revalidatePath('/assessment-sheet')
+  }
+  return res
 }

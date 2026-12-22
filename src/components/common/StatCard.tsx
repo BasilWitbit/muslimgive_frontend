@@ -39,6 +39,7 @@ export const StatCard = ({
     <button
         type="button"
         onClick={onClick}
+        aria-pressed={onClick ? Boolean(active) : undefined}
         className={cn(
             'group relative w-full overflow-hidden rounded-2xl border text-left outline-none transition-all duration-300',
             'bg-gradient-to-br from-white via-white to-[#F8FBFF]',
@@ -46,7 +47,7 @@ export const StatCard = ({
             'hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]',
             'focus-visible:ring-2 focus-visible:ring-[#266DD3]/35 focus-visible:ring-offset-2',
             active
-                ? cn('border-transparent shadow-[0_16px_36px_rgba(38,109,211,0.12)]', tone.activeRing)
+                ? cn('-translate-y-1.5 border-transparent shadow-[0_18px_40px_rgba(15,23,42,0.14)] hover:-translate-y-1.5', tone.activeRing)
                 : 'border-[#E8EEF5]/90',
             onClick && 'cursor-pointer',
         )}

@@ -29,6 +29,7 @@ export type ListCharitiesParams = {
     coreArea2Status?: 'completed' | 'not-completed';
     coreArea3Status?: 'completed' | 'not-completed';
     coreArea4Status?: 'completed' | 'not-completed';
+    progress?: 'assigned' | 'in_progress' | 'completed' | 'not_started';
 }
 
 /**
@@ -100,6 +101,7 @@ export const listCharitiesAction = async (params: ListCharitiesParams, useCache 
     if (params.coreArea2Status) query.append('coreArea2Status', params.coreArea2Status);
     if (params.coreArea3Status) query.append('coreArea3Status', params.coreArea3Status);
     if (params.coreArea4Status) query.append('coreArea4Status', params.coreArea4Status);
+    if (params.progress) query.append('progress', params.progress);
 
     const endpoint = `/charities?${query.toString()}`;
 

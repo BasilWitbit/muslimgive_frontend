@@ -2,12 +2,12 @@
 import AddIcon from '@/components/common/IconComponents/AddIcon'
 import ControlledSearchBarComponent from '@/components/common/SearchBarComponent/ControlledSearchBarComponent'
 import { Button } from '@/components/ui/button'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import LinkComponent from '@/components/common/LinkComponent'
 import KanbanTabularToggle, { ViewsType } from '../KanbanTabularToggle'
 import EmailIcon from '@/components/common/IconComponents/EmailIcon'
 import KanbanView, { SingleCharityType, type AssignmentCandidatesByRole } from './kanban/KanbanView'
-import TabularView from './tabular/TabularView'
+import TabularView, { ROWS_PER_PAGE_OPTIONS } from './tabular/TabularView'
 import ModelComponentWithExternalControl from '@/components/common/ModelComponent/ModelComponentWithExternalControl'
 import BulkEmailModal from './BulkEmailModal'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -16,9 +16,9 @@ import { PERMISSIONS } from '@/lib/permissions-config'
 
 
 import { mapCharityMembersFromAssignments } from '@/lib/assignment-candidates'
-import { getDashboardMetricsAction, listCharitiesAction, listDeletedCharitiesAction, restoreCharityAction } from '@/app/actions/charities'
+import { getDashboardMetricsAction, listCharitiesAction, type ListCharitiesParams, listDeletedCharitiesAction, restoreCharityAction } from '@/app/actions/charities'
 import { StatCard, STAT_TONES } from '@/components/common/StatCard'
-import { CheckCircle, Clock, FileText, Users } from 'lucide-react'
+import { CheckCircle, CircleDashed, Clock, FileText, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePageNavigationDismiss } from '@/hooks/use-page-navigation'
 import { useRouteLoader } from '@/components/common/route-loader-provider'
@@ -85,6 +85,17 @@ type CharitiesPageComponentProps = {
     assignmentCandidatesByRole?: AssignmentCandidatesByRole
 }
 
+type ProgressFilter = 'all' | NonNullable<ListCharitiesParams['progress']>
+
+const ROWS_PER_PAGE_STORAGE_KEY = 'charities.rowsPerPage'
+const DEFAULT_ROWS_PER_PAGE = 100
+
+const getSavedRowsPerPage = () => {
+    if (typeof window === 'undefined') return DEFAULT_ROWS_PER_PAGE
+    const saved = Number(window.localStorage.getItem(ROWS_PER_PAGE_STORAGE_KEY))
+    return ROWS_PER_PAGE_OPTIONS.includes(saved) ? saved : DEFAULT_ROWS_PER_PAGE
+}
+
 const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignmentCandidatesByRole }) => {
     const [queryInput, setQueryInput] = useState('')
     const [view, setView] = useState<ViewsType>('tabular');
@@ -92,7 +103,9 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
     const [charities, setCharities] = useState<SingleCharityType[]>([])
     const [charitiesResultTotal, setCharitiesResultTotal] = useState(0)
     const [charitiesPage, setCharitiesPage] = useState(1)
+    const [rowsPerPage, setRowsPerPage] = useState(getSavedRowsPerPage)
     const [isLoading, setIsLoading] = useState(true)
+    const [isListUpdating, setIsListUpdating] = useState(false)
     const hasLoadedOnceRef = useRef(false)
     const charitiesRequestIdRef = useRef(0)
     const { isNavigating: isRouteNavigating } = useRouteLoader()
@@ -110,17 +123,18 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
     } | null>(null)
     const [metricsLoading, setMetricsLoading] = useState(true)
 
-    useEffect(() => {
-        let active = true
-        getDashboardMetricsAction().then((res) => {
-            if (!active) return
-            if (res.ok) setMetrics(res.payload?.data?.data ?? null)
-            setMetricsLoading(false)
-        })
-        return () => {
-            active = false
-        }
+    const loadMetrics = useCallback(async () => {
+        const res = await getDashboardMetricsAction()
+        if (res.ok) setMetrics(res.payload?.data?.data ?? null)
+        setMetricsLoading(false)
     }, [])
+
+    useEffect(() => {
+        loadMetrics()
+    }, [loadMetrics])
+
+    // Which summary card is selected; the list only shows that card's charities.
+    const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all')
 
     // Filter states
     const [statusFilters, setStatusFilters] = useState<string[]>([])
@@ -190,6 +204,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
     const fetchCharities = async (search: string, filters: any = {}, page = 1) => {
         const requestId = ++charitiesRequestIdRef.current
         setIsLoading(charities.length === 0)
+        setIsListUpdating(true)
         try {
             const res = await listCharitiesAction({
                 page,
@@ -200,10 +215,11 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                 doesCharityGiveZakat: filters.zakat,
                 isIslamic: filters.islamic,
                 ...filters.assessmentProgress,
+                progress: progressFilter === 'all' ? undefined : progressFilter,
                 sortBy: filters.sortBy,
                 order: filters.order,
-                // The table is paginated by the API so each search only loads one small page.
-                limit: view === 'kanban' ? 100 : 10,
+                // The table is paginated by the API; 100 is the most it returns per request.
+                limit: view === 'kanban' ? 100 : rowsPerPage,
             })
 
             if (requestId !== charitiesRequestIdRef.current) return
@@ -225,7 +241,10 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
             toast.error("An error occurred while fetching charities")
             setCharitiesResultTotal(0)
         } finally {
-            if (requestId === charitiesRequestIdRef.current) setIsLoading(false)
+            if (requestId === charitiesRequestIdRef.current) {
+                setIsLoading(false)
+                setIsListUpdating(false)
+            }
         }
     }
 
@@ -278,6 +297,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
             if (res.ok) {
                 toast.success('Charity restored successfully')
                 await fetchDeletedCharities(deletedSearchQuery)
+                loadMetrics()
                 fetchCharities(queryInput, {
                     status: statusFilters,
                     categories: categoryFilters,
@@ -319,11 +339,23 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
 
         const handler = setTimeout(loadCharities, queryInput.trim() ? 300 : 100)
         return () => clearTimeout(handler)
-    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, sortBy, order, charitiesPage, view])
+    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, charitiesPage, rowsPerPage, view])
 
     useEffect(() => {
         setCharitiesPage(1)
-    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, sortBy, order])
+    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order])
+
+    // Clicking the selected card again goes back to the full list.
+    const getCardFilterProps = (filter: ProgressFilter) => ({
+        active: progressFilter === filter,
+        onClick: () => setProgressFilter(progressFilter === filter ? 'all' : filter),
+    })
+
+    const handleRowsPerPageChange = (nextRowsPerPage: number) => {
+        setRowsPerPage(nextRowsPerPage)
+        setCharitiesPage(1)
+        window.localStorage.setItem(ROWS_PER_PAGE_STORAGE_KEY, String(nextRowsPerPage))
+    }
 
     // Charity name search is server-side; assignment member search is applied to the
     // loaded assignment data so all assigned roles (PM, assessors, and users) match.
@@ -365,13 +397,14 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                     ))}
                 </div>
             ) : null}
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
                 <StatCard
                     title="Total Charities"
                     value={metricsLoading ? '—' : metrics?.totalCharities ?? 0}
                     subtitle="In your workspace"
                     icon={FileText}
                     tone={STAT_TONES.total}
+                    {...getCardFilterProps('all')}
                 />
                 <StatCard
                     title="Assigned"
@@ -379,6 +412,15 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                     subtitle={metricsLoading ? undefined : `${metrics?.assignmentMetrics?.unassigned ?? 0} unassigned`}
                     icon={Users}
                     tone={STAT_TONES.assigned}
+                    {...getCardFilterProps('assigned')}
+                />
+                <StatCard
+                    title="Not Started"
+                    value={metricsLoading ? '—' : metrics?.progressMetrics?.notStarted ?? 0}
+                    subtitle="No assessment started"
+                    icon={CircleDashed}
+                    tone={STAT_TONES.notStarted}
+                    {...getCardFilterProps('not_started')}
                 />
                 <StatCard
                     title="In Progress"
@@ -386,6 +428,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                     subtitle="Active assessments"
                     icon={Clock}
                     tone={STAT_TONES.inProgress}
+                    {...getCardFilterProps('in_progress')}
                 />
                 <StatCard
                     title="Completed"
@@ -393,6 +436,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                     subtitle="Finished assessments"
                     icon={CheckCircle}
                     tone={STAT_TONES.completed}
+                    {...getCardFilterProps('completed')}
                 />
             </div>
 
@@ -601,7 +645,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                 {isLoading && !isRouteNavigating ? (
                     <CharitiesPageLoader />
                 ) : !isLoading ? (
-                    <>
+                    <div aria-busy={isListUpdating} className={isListUpdating ? 'opacity-50 transition-opacity' : 'transition-opacity'}>
                         {view === "kanban" ? (
                             <KanbanView charities={searchedRows} projectManagers={assignmentCandidatesByRole?.projectManager ?? []} />
                         ) : null}
@@ -610,10 +654,15 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                             page={charitiesPage}
                             totalCount={charitiesResultTotal}
                             onPageChange={setCharitiesPage}
+                            rowsPerPage={rowsPerPage}
+                            onRowsPerPageChange={handleRowsPerPageChange}
                             assignmentCandidatesByRole={assignmentCandidatesByRole}
-                            onRefresh={() => fetchCharities(queryInput, { status: statusFilters.length ? statusFilters : undefined, categories: categoryFilters.length ? categoryFilters : undefined, countryCode: countryFilter, zakat: zakatFilter, islamic: islamicFilter, assessmentProgress: assessmentProgressFilters, sortBy, order }, charitiesPage)}
+                            onRefresh={() => {
+                                loadMetrics()
+                                fetchCharities(queryInput, { status: statusFilters.length ? statusFilters : undefined, categories: categoryFilters.length ? categoryFilters : undefined, countryCode: countryFilter, zakat: zakatFilter, islamic: islamicFilter, assessmentProgress: assessmentProgressFilters, sortBy, order }, charitiesPage)
+                            }}
                         /> : null}
-                    </>
+                    </div>
                 ) : null}
             </div>
             <Can anyOf={[PERMISSIONS.SEND_EMAIL_CHARITY_OWNER]}>

@@ -1,5 +1,11 @@
 export type RatingBand = 'Strong' | 'Moderate' | 'Needs Improvement' | 'Concern';
 
+/** Decided by the backend (mandatory checks and caps included); never derive it from the score. */
+export type FinalRatingSummary = {
+    rating: RatingBand | 'Not Assessed';
+    totalScore: number | null;
+};
+
 export function computeRatingBand(normalizedScore: number): RatingBand {
     if (normalizedScore >= 9) return 'Strong';
     if (normalizedScore >= 7) return 'Moderate';

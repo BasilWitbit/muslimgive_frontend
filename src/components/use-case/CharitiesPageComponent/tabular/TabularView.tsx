@@ -60,11 +60,15 @@ type AssignRoleState = {
 } | null
 
 
+export const ROWS_PER_PAGE_OPTIONS = [10, 25, 50, 100]
+
 type Props = {
     charities: SingleCharityType[]
     page: number
     totalCount: number
     onPageChange: (page: number) => void
+    rowsPerPage: number
+    onRowsPerPageChange: (rowsPerPage: number) => void
     onRefresh?: () => void
     assignmentCandidatesByRole?: AssignmentCandidatesByRole
 }
@@ -178,14 +182,13 @@ function parseMonths(totalDuration?: string) {
     return num // assume months
 }
 
-const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onRefresh, assignmentCandidatesByRole }) => {
+const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, rowsPerPage, onRowsPerPageChange, onRefresh, assignmentCandidatesByRole }) => {
     const assignmentCandidates = assignmentCandidatesByRole ?? {
         projectManager: [],
         financeAssessor: [],
         zakatAssessor: [],
         readOnly: [],
     }
-    const rowsPerPage = 10
     const searchParams = useSearchParams()
     const focusCharityId = searchParams.get('focusCharity')
     const focusAppliedRef = React.useRef<string | null>(null)
@@ -194,7 +197,9 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onR
     // Delete states
     const [showDeleteModal, setShowDeleteModal] = React.useState<string | null>(null)
     const [isDeleting, setIsDeleting] = React.useState(false)
-    const [selectedCharityIds, setSelectedCharityIds] = React.useState<string[]>([])
+    // Names are kept with the ids because a selection can include charities from other pages.
+    const [selectedCharities, setSelectedCharities] = React.useState<{ id: string; name: string }[]>([])
+    const selectedCharityIds = selectedCharities.map((charity) => charity.id)
     const [showBulkDeleteModal, setShowBulkDeleteModal] = React.useState(false)
     const [isDeletingBulk, setIsDeletingBulk] = React.useState(false)
 
@@ -339,7 +344,7 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onR
                 }
             }
 
-            setSelectedCharityIds(failedIds)
+            setSelectedCharities((current) => current.filter((charity) => failedIds.includes(charity.id)))
             setShowBulkDeleteModal(false)
             if (deletedIds.length > 0) {
                 toast.success(`${deletedIds.length} ${deletedIds.length === 1 ? 'charity' : 'charities'} deleted`)
@@ -409,11 +414,14 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onR
 
     const pageItems = charities
     const allPageItemsSelected = pageItems.length > 0 && pageItems.every((charity) => selectedCharityIds.includes(charity.id))
-    const togglePageSelection = (checked: boolean) => {
-        const pageIds = pageItems.map((charity) => charity.id)
-        setSelectedCharityIds((current) => checked
-            ? Array.from(new Set([...current, ...pageIds]))
-            : current.filter((id) => !pageIds.includes(id)))
+    const toggleSelection = (items: SingleCharityType[], checked: boolean) => {
+        const itemIds = new Set(items.map((charity) => charity.id))
+        setSelectedCharities((current) => {
+            const others = current.filter((charity) => !itemIds.has(charity.id))
+            return checked
+                ? [...others, ...items.map((charity) => ({ id: charity.id, name: charity.charityTitle }))]
+                : others
+        })
     }
 
     const colCount = 11 // number of table columns
@@ -427,7 +435,7 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onR
                 <div className="flex items-center justify-between gap-3 border-b border-[#E8EEF5] bg-[#FFF8F7] px-4 py-3">
                     <span className="text-sm font-medium text-[#344054]">{selectedCharityIds.length} selected</span>
                     <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm" onClick={() => setSelectedCharityIds([])}>
+                        <Button variant="outline" size="sm" onClick={() => setSelectedCharities([])}>
                             Clear selection
                         </Button>
                         {canBulkAssign ? (
@@ -462,7 +470,7 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onR
                                     <Checkbox
                                         aria-label="Select all charities on this page"
                                         checked={allPageItemsSelected}
-                                        onCheckedChange={(checked) => togglePageSelection(checked === true)}
+                                        onCheckedChange={(checked) => toggleSelection(pageItems, checked === true)}
                                     />
                                 ) : null}
                                 {TABLE_COLUMN_HELP.charity.title}
@@ -589,9 +597,7 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onR
                                                 <Checkbox
                                                     aria-label={`Select ${c.charityTitle}`}
                                                     checked={selectedCharityIds.includes(c.id)}
-                                                    onCheckedChange={(checked) => setSelectedCharityIds((current) => checked === true
-                                                        ? Array.from(new Set([...current, c.id]))
-                                                        : current.filter((id) => id !== c.id))}
+                                                    onCheckedChange={(checked) => toggleSelection([c], checked === true)}
                                                     onClick={(event) => event.stopPropagation()}
                                                 />
                                             ) : null}
@@ -1047,7 +1053,17 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onR
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8EEF5] bg-[#FAFBFC] px-4 py-3 text-sm text-[#667085]">
                 <div className="flex items-center gap-2">
-                    <span>Showing 10 charities per page</span>
+                    <span className="font-medium">Rows per page:</span>
+                    <Select value={String(rowsPerPage)} onValueChange={(value) => onRowsPerPageChange(Number(value))}>
+                        <SelectTrigger size="sm" aria-label="Rows per page" className="h-9 rounded-xl border-[#DDE7F3] bg-white">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {ROWS_PER_PAGE_OPTIONS.map((option) => (
+                                <SelectItem key={option} value={String(option)}>{option}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
 
                 <div className="font-medium text-[#344054]">{totalCount === 0 ? '0 charities' : `${start + 1}-${end} of ${totalCount}`}</div>
@@ -1085,9 +1101,7 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onR
                 <BulkAssignModal
                     open={showBulkAssignModal}
                     onOpenChange={setShowBulkAssignModal}
-                    charities={charities
-                        .filter((c) => selectedCharityIds.includes(c.id))
-                        .map((c) => ({ id: c.id, name: c.charityTitle }))}
+                    charities={selectedCharities}
                     assignmentCandidates={assignmentCandidates}
                     onAssigned={() => {
                         onRefresh?.()
@@ -1121,20 +1135,18 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, onR
                     confirmText={`Delete ${selectedCharityIds.length}`}
                 >
                     <div className="mt-3 max-h-[220px] overflow-y-auto rounded-xl border border-red-200 bg-red-50/40">
-                        {charities
-                            .filter((c) => selectedCharityIds.includes(c.id))
-                            .map((c, idx) => (
-                                <div
-                                    key={c.id}
-                                    className={cn(
-                                        'flex items-center gap-2 px-3 py-2 text-sm text-[#344054]',
-                                        idx > 0 && 'border-t border-red-100',
-                                    )}
-                                >
-                                    <Trash2 className="size-3.5 shrink-0 text-red-400" />
-                                    <span className="truncate" title={c.charityTitle}>{c.charityTitle}</span>
-                                </div>
-                            ))}
+                        {selectedCharities.map((c, idx) => (
+                            <div
+                                key={c.id}
+                                className={cn(
+                                    'flex items-center gap-2 px-3 py-2 text-sm text-[#344054]',
+                                    idx > 0 && 'border-t border-red-100',
+                                )}
+                            >
+                                <Trash2 className="size-3.5 shrink-0 text-red-400" />
+                                <span className="truncate" title={c.name}>{c.name}</span>
+                            </div>
+                        ))}
                     </div>
                 </ConfirmActionModal>
             ) : null}

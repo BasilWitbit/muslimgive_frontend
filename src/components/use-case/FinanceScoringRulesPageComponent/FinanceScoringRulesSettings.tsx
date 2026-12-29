@@ -263,7 +263,7 @@ const FinanceScoringRulesSettings = ({ initialRules }: FinanceScoringRulesSettin
                             </DialogTitle>
                             <DialogDescription className="text-sm leading-6 text-[#667085]">
                                 This creates a new rules version and re-scores every existing Financial Accountability
-                                assessment with it immediately — every charity's score updates, not just new assessments.
+                                assessment with it immediately — every charity&apos;s score updates, not just new assessments.
                             </DialogDescription>
                         </DialogHeader>
                     </div>

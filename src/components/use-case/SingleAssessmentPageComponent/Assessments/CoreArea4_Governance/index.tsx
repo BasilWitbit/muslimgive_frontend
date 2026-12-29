@@ -295,7 +295,7 @@ const CoreArea4: FC<CoreArea4Props> = ({ charityId, country = 'united-kingdom', 
                         required
                         disabled={!canEdit}
                     />
-                    <p className="mt-1 text-xs text-[#667085]">Correcting it here updates the charity's record.</p>
+                    <p className="mt-1 text-xs text-[#667085]">Correcting it here updates the charity&apos;s record.</p>
                 </div>
                 <div className="max-w-xl rounded-xl border border-[#E8EEF5] bg-white p-4">
                     <label htmlFor="governance-source-link" className="mb-1 block text-sm font-semibold text-[#344054]">

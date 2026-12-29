@@ -12,6 +12,7 @@ export type SidebarIconName =
     | 'email'
     | 'finance-scoring-rules'
     | 'fx-rates'
+    | 'assessment-activity'
 
 export type Page = {
     path: string,
@@ -93,6 +94,18 @@ export const PAGES: Page[] = [
         show: true,
         permissions: {
             roles: ['finance-assessor', 'financial-assessor', 'financial-auditor', 'finance-auditor'],
+            anyOf: [PERMISSIONS.CHARITY_MANAGE],
+        },
+    },
+    {
+        name: 'assessment-activity',
+        path: '/assessment-activity',
+        heading: 'Assessment Activity',
+        iconName: 'assessment-activity',
+        type: 'menu',
+        show: true,
+        permissions: {
+            roles: ['operation-manager', 'operations-manager'],
             anyOf: [PERMISSIONS.CHARITY_MANAGE],
         },
     },

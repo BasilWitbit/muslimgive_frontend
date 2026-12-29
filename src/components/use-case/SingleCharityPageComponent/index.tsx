@@ -808,10 +808,11 @@ const SingleCharityPageComponent: FC<IProps> = ({
                                     href={website.startsWith('http') ? website : `https://${website}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-2 rounded-full border border-[#D9E8FB] bg-[#F8FBFF] px-3 py-1.5 text-sm font-medium text-[#266DD3] transition-colors hover:bg-[#EEF4FD]"
+                                    title={website}
+                                    className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#D9E8FB] bg-[#F8FBFF] px-3 py-1.5 text-sm font-medium text-[#266DD3] transition-colors hover:bg-[#EEF4FD]"
                                 >
-                                    <Globe className="h-4 w-4" />
-                                    Visit website
+                                    <Globe className="h-4 w-4 shrink-0" />
+                                    <span className="truncate">{website}</span>
                                 </a>
                             ) : null}
                         </div>

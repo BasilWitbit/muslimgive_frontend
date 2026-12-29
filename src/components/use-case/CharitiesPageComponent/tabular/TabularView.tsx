@@ -71,6 +71,8 @@ type Props = {
     onRowsPerPageChange: (rowsPerPage: number) => void
     onRefresh?: () => void
     assignmentCandidatesByRole?: AssignmentCandidatesByRole
+    /** Fetches every charity id+name matching the current filters (not just this page), for "Select all". */
+    onSelectAllMatching?: () => Promise<{ id: string; name: string }[]>
 }
 
 /* ── Audit score types ── */
@@ -182,7 +184,7 @@ function parseMonths(totalDuration?: string) {
     return num // assume months
 }
 
-const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, rowsPerPage, onRowsPerPageChange, onRefresh, assignmentCandidatesByRole }) => {
+const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, rowsPerPage, onRowsPerPageChange, onRefresh, assignmentCandidatesByRole, onSelectAllMatching }) => {
     const assignmentCandidates = assignmentCandidatesByRole ?? {
         projectManager: [],
         financeAssessor: [],
@@ -200,6 +202,7 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
     // Names are kept with the ids because a selection can include charities from other pages.
     const [selectedCharities, setSelectedCharities] = React.useState<{ id: string; name: string }[]>([])
     const selectedCharityIds = selectedCharities.map((charity) => charity.id)
+    const [isSelectingAllMatching, setIsSelectingAllMatching] = React.useState(false)
     const [showBulkDeleteModal, setShowBulkDeleteModal] = React.useState(false)
     const [isDeletingBulk, setIsDeletingBulk] = React.useState(false)
 
@@ -423,6 +426,22 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
                 : others
         })
     }
+    const showSelectAllMatchingBanner =
+        canBulkSelect && Boolean(onSelectAllMatching) && allPageItemsSelected
+        && totalCount > pageItems.length && selectedCharityIds.length < totalCount
+    const handleSelectAllMatching = async () => {
+        if (!onSelectAllMatching) return
+        setIsSelectingAllMatching(true)
+        try {
+            const all = await onSelectAllMatching()
+            setSelectedCharities(all.map((c) => ({ id: c.id, name: c.name })))
+        } catch (error) {
+            console.error(error)
+            toast.error('Failed to select all matching charities')
+        } finally {
+            setIsSelectingAllMatching(false)
+        }
+    }
 
     const colCount = 11 // number of table columns
     const headCell =
@@ -459,6 +478,21 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
                             </Button>
                         ) : null}
                     </div>
+                </div>
+            ) : null}
+            {showSelectAllMatchingBanner ? (
+                <div className="flex flex-wrap items-center justify-center gap-2 border-b border-[#E8EEF5] bg-[#F4F8FE] px-4 py-2.5 text-sm text-[#344054]">
+                    <span>
+                        All {pageItems.length} charities on this page are selected.
+                    </span>
+                    <button
+                        type="button"
+                        className="font-semibold text-[#266DD3] underline-offset-2 hover:underline disabled:opacity-60"
+                        onClick={handleSelectAllMatching}
+                        disabled={isSelectingAllMatching}
+                    >
+                        {isSelectingAllMatching ? 'Selecting…' : `Select all ${totalCount} charities matching these filters`}
+                    </button>
                 </div>
             ) : null}
             <Table className="w-full table-fixed text-[11px] [&_th]:align-middle [&_td]:align-middle">

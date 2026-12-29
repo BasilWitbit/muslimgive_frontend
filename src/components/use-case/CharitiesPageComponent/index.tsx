@@ -16,12 +16,22 @@ import { PERMISSIONS } from '@/lib/permissions-config'
 
 
 import { mapCharityMembersFromAssignments } from '@/lib/assignment-candidates'
-import { getDashboardMetricsAction, listCharitiesAction, type ListCharitiesParams, listDeletedCharitiesAction, restoreCharityAction } from '@/app/actions/charities'
+import {
+    getDashboardMetricsAction,
+    listCharitiesAction,
+    type ListCharitiesParams,
+    listDeletedCharitiesAction,
+    restoreCharityAction,
+    listViewAsCandidatesAction,
+    getCharitiesViewAsAction,
+    type ViewAsCandidate,
+} from '@/app/actions/charities'
 import { StatCard, STAT_TONES } from '@/components/common/StatCard'
-import { CheckCircle, CircleDashed, Clock, FileText, Users } from 'lucide-react'
+import { CheckCircle, CircleDashed, Clock, Eye, FileText, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePageNavigationDismiss } from '@/hooks/use-page-navigation'
 import { useRouteLoader } from '@/components/common/route-loader-provider'
+import { usePermissions } from '@/components/common/permissions-provider'
 
 import CharitiesPageLoader from './CharitiesPageLoader'
 
@@ -116,6 +126,27 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
     const [restoringId, setRestoringId] = useState<string | null>(null)
     const [deletedSearchQuery, setDeletedSearchQuery] = useState('')
 
+    // Admin-only "View as": preview exactly which charities a given assessor/PM/OM
+    // sees on this page. Clicking through still uses the admin's own full access —
+    // this only swaps which rows/list are fetched.
+    const { isAdmin } = usePermissions()
+    const [viewAsCandidates, setViewAsCandidates] = useState<ViewAsCandidate[]>([])
+    const [viewAsUserId, setViewAsUserId] = useState('')
+
+    useEffect(() => {
+        if (!isAdmin) return
+        listViewAsCandidatesAction().then((res) => {
+            if (res.ok && Array.isArray(res.payload?.data?.data)) {
+                setViewAsCandidates(res.payload.data.data)
+            }
+        })
+    }, [isAdmin])
+
+    const viewAsName = (candidate: ViewAsCandidate) =>
+        `${candidate.firstName || ''} ${candidate.lastName || ''}`.trim() || candidate.email
+
+    const activeViewAsCandidate = viewAsCandidates.find((c) => c.id === viewAsUserId) ?? null
+
     const [metrics, setMetrics] = useState<{
         totalCharities: number
         assignmentMetrics: { assigned: number; unassigned: number }
@@ -206,7 +237,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
         setIsLoading(charities.length === 0)
         setIsListUpdating(true)
         try {
-            const res = await listCharitiesAction({
+            const params = {
                 page,
                 search,
                 status: filters.status,
@@ -220,7 +251,10 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                 order: filters.order,
                 // The table is paginated by the API; 100 is the most it returns per request.
                 limit: view === 'kanban' ? 100 : rowsPerPage,
-            })
+            }
+            const res = viewAsUserId
+                ? await getCharitiesViewAsAction(viewAsUserId, params)
+                : await listCharitiesAction(params)
 
             if (requestId !== charitiesRequestIdRef.current) return
             if (res.ok && res.payload?.data?.data?.charities) {
@@ -246,6 +280,46 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                 setIsListUpdating(false)
             }
         }
+    }
+
+    /**
+     * "Select all N charities matching these filters" — not just the current
+     * page. Reuses the exact same filters as the visible list, paging through
+     * at the API's max page size until every matching charity is collected.
+     */
+    const fetchAllMatchingCharityIds = async (search: string, filters: any = {}): Promise<{ id: string; name: string }[]> => {
+        const baseParams = {
+            search,
+            status: filters.status,
+            categories: filters.categories,
+            countryCode: filters.countryCode || undefined,
+            doesCharityGiveZakat: filters.zakat,
+            isIslamic: filters.islamic,
+            ...filters.assessmentProgress,
+            progress: progressFilter === 'all' ? undefined : progressFilter,
+            sortBy: filters.sortBy,
+            order: filters.order,
+            limit: 100,
+        }
+        const collected: { id: string; name: string }[] = []
+        let page = 1
+        // Hard cap so a runaway/unexpected total can't loop forever.
+        const MAX_PAGES = 100
+        while (page <= MAX_PAGES) {
+            const res = viewAsUserId
+                ? await getCharitiesViewAsAction(viewAsUserId, { ...baseParams, page })
+                : await listCharitiesAction({ ...baseParams, page })
+            if (!res.ok || !res.payload?.data?.data?.charities) {
+                throw new Error(res.message || 'Failed to fetch all matching charities')
+            }
+            const resultData = res.payload.data.data
+            const rawCharities: any[] = Array.isArray(resultData.charities) ? resultData.charities : []
+            collected.push(...rawCharities.map((c) => ({ id: c.id, name: c.name })))
+            const total = Number(resultData.meta?.total ?? collected.length)
+            if (collected.length >= total || rawCharities.length === 0) break
+            page += 1
+        }
+        return collected
     }
 
     const fetchDeletedCharities = async (search?: string) => {
@@ -339,11 +413,11 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
 
         const handler = setTimeout(loadCharities, queryInput.trim() ? 300 : 100)
         return () => clearTimeout(handler)
-    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, charitiesPage, rowsPerPage, view])
+    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, charitiesPage, rowsPerPage, view, viewAsUserId])
 
     useEffect(() => {
         setCharitiesPage(1)
-    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order])
+    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, viewAsUserId])
 
     // Clicking the selected card again goes back to the full list.
     const getCardFilterProps = (filter: ProgressFilter) => ({
@@ -636,10 +710,48 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                             Deleted Charities
                         </Button>
                     </Can>
+                    {isAdmin ? (
+                        <Select
+                            value={viewAsUserId || 'none'}
+                            onValueChange={(value) => setViewAsUserId(value === 'none' ? '' : value)}
+                        >
+                            <SelectTrigger className="h-11 w-[220px] rounded-xl border-[#DDE7F3] bg-white text-sm">
+                                <Eye className="mr-1 h-4 w-4 text-[#667085]" />
+                                <SelectValue placeholder="View as..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="none">View as myself</SelectItem>
+                                {viewAsCandidates.map((candidate) => (
+                                    <SelectItem key={candidate.id} value={candidate.id}>
+                                        {viewAsName(candidate)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    ) : null}
                     <div className="ml-auto">
                         <KanbanTabularToggle view={view} setView={setView} />
                     </div>
                 </div>
+                {activeViewAsCandidate ? (
+                    <div className="mx-4 mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#D9E8FB] bg-[#F4F8FE] px-4 py-2.5 text-sm text-[#344054]">
+                        <span className="flex items-center gap-2">
+                            <Eye className="h-4 w-4 text-[#266DD3]" />
+                            Viewing the charities list exactly as{' '}
+                            <strong>{viewAsName(activeViewAsCandidate)}</strong> ({activeViewAsCandidate.roles.join(', ')}) sees it.
+                            Clicking a charity still uses your own access.
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 gap-1 rounded-lg border-[#D9E8FB] bg-white"
+                            onClick={() => setViewAsUserId('')}
+                        >
+                            <X className="h-3.5 w-3.5" />
+                            Exit preview
+                        </Button>
+                    </div>
+                ) : null}
             </section>
             <div>
                 {isLoading && !isRouteNavigating ? (
@@ -661,6 +773,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                                 loadMetrics()
                                 fetchCharities(queryInput, { status: statusFilters.length ? statusFilters : undefined, categories: categoryFilters.length ? categoryFilters : undefined, countryCode: countryFilter, zakat: zakatFilter, islamic: islamicFilter, assessmentProgress: assessmentProgressFilters, sortBy, order }, charitiesPage)
                             }}
+                            onSelectAllMatching={() => fetchAllMatchingCharityIds(queryInput, { status: statusFilters.length ? statusFilters : undefined, categories: categoryFilters.length ? categoryFilters : undefined, countryCode: countryFilter, zakat: zakatFilter, islamic: islamicFilter, assessmentProgress: assessmentProgressFilters, sortBy, order })}
                         /> : null}
                     </div>
                 ) : null}

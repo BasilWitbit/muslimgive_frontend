@@ -123,4 +123,11 @@ export const ROUTE_REQUIREMENTS: RouteRequirement[] = [
         pattern: /^\/email-logs$/,
         requirement: { anyOf: [PERMISSIONS.SEND_EMAIL_CHARITY_OWNER] },
     },
+    {
+        pattern: /^\/assessment-activity$/,
+        requirement: {
+            roles: ['operation-manager', 'operations-manager'],
+            anyOf: [PERMISSIONS.CHARITY_MANAGE],
+        },
+    },
 ];

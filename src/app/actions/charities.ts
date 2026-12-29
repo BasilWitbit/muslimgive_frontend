@@ -156,6 +156,52 @@ export const listDeletedCharitiesAction = async (params: ListCharitiesParams): P
     return await _get(endpoint);
 }
 
+export type ViewAsCandidate = {
+    id: string
+    email: string
+    firstName?: string
+    lastName?: string
+    roles: string[]
+}
+
+/**
+ * GET /charities/view-as/assessors
+ * Admins only: users previewable via "View as" on the Charities page.
+ */
+export const listViewAsCandidatesAction = async (): Promise<ResponseType> => {
+    return await _get('/charities/view-as/assessors');
+}
+
+/**
+ * GET /charities/view-as/{userId}
+ * Admins only: the Charities list exactly as that user would see it.
+ */
+export const getCharitiesViewAsAction = async (userId: string, params: ListCharitiesParams): Promise<ResponseType> => {
+    const query = new URLSearchParams();
+
+    if (params.page) query.append('page', params.page.toString());
+    if (params.limit) query.append('limit', params.limit.toString());
+    if (params.search) query.append('search', params.search);
+    if (params.sortBy) query.append('sortBy', params.sortBy);
+    if (params.order) query.append('order', params.order);
+    if (params.isActive !== undefined) query.append('isActive', params.isActive.toString());
+    if (params.startDate) query.append('startDate', params.startDate);
+    if (params.endDate) query.append('endDate', params.endDate);
+    if (params.doesCharityGiveZakat !== undefined) query.append('doesCharityGiveZakat', params.doesCharityGiveZakat.toString());
+    if (params.isIslamic !== undefined) query.append('isIslamic', params.isIslamic.toString());
+    if (params.status && params.status.length > 0) query.append('status', params.status.join(','));
+    if (params.categories && params.categories.length > 0) query.append('categories', params.categories.join(','));
+    if (params.countryCode) query.append('countryCode', params.countryCode);
+    if (params.coreArea1Status) query.append('coreArea1Status', params.coreArea1Status);
+    if (params.coreArea2Status) query.append('coreArea2Status', params.coreArea2Status);
+    if (params.coreArea3Status) query.append('coreArea3Status', params.coreArea3Status);
+    if (params.coreArea4Status) query.append('coreArea4Status', params.coreArea4Status);
+    if (params.progress) query.append('progress', params.progress);
+
+    const endpoint = `/charities/view-as/${userId}?${query.toString()}`;
+    return await _get(endpoint);
+}
+
 /**
  * GET /charities/{id}
  * Fetches a single charity by ID
@@ -466,5 +512,31 @@ export const checkCharityDuplicateAction = async (
     if (params.countryCode) query.append('countryCode', params.countryCode)
     if (params.regNumber?.trim()) query.append('regNumber', params.regNumber.trim())
     return await _get(`/charities/check-duplicate?${query.toString()}`)
+}
+
+export type ActivityFeedParams = {
+    page?: number
+    limit?: number
+    assessorId?: string
+    coreArea?: 1 | 2 | 3 | 4
+    charityId?: string
+    from?: string
+    to?: string
+}
+
+/**
+ * GET /charities/activity-feed
+ * Admins/OMs only: who completed which assessment area, for which charity, and when.
+ */
+export const getActivityFeedAction = async (params: ActivityFeedParams): Promise<ResponseType> => {
+    const query = new URLSearchParams()
+    if (params.page) query.append('page', params.page.toString())
+    if (params.limit) query.append('limit', params.limit.toString())
+    if (params.assessorId) query.append('assessorId', params.assessorId)
+    if (params.coreArea) query.append('coreArea', params.coreArea.toString())
+    if (params.charityId) query.append('charityId', params.charityId)
+    if (params.from) query.append('from', params.from)
+    if (params.to) query.append('to', params.to)
+    return await _get(`/charities/activity-feed?${query.toString()}`)
 }
 

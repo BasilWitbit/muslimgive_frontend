@@ -509,12 +509,14 @@ const CreateCharityStandalonePage = () => {
                                         'Eligible',
                                         'Override',
                                         '',
-                                    ].map((label) => (
+                                    ].map((label, index) => (
                                         <th
                                             key={label || 'actions'}
                                             className={cn(
                                                 'px-2.5 py-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#98A2B3]',
                                                 label === 'Islamic Charity' ? 'max-w-[80px] whitespace-normal leading-tight' : 'whitespace-nowrap',
+                                                // Keeps the charity name column in view while scrolling right across the wide table.
+                                                index === 0 ? 'sticky left-0 z-20 bg-[#FAFBFC] shadow-[2px_0_4px_-2px_rgba(16,24,40,0.08)]' : null,
                                             )}
                                         >
                                             {label}
@@ -542,7 +544,7 @@ const CreateCharityStandalonePage = () => {
                                     return (
                                         <React.Fragment key={row.key}>
                                             <tr className="border-b border-[#F2F4F7] align-top">
-                                                <td className="px-2.5 py-2">
+                                                <td className="sticky left-0 z-10 bg-white px-2.5 py-2 shadow-[2px_0_4px_-2px_rgba(16,24,40,0.08)]">
                                                     <Input
                                                         value={row.name}
                                                         onChange={(e) => updateRow(row.key, { name: e.target.value })}

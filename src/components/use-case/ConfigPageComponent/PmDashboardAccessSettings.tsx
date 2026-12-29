@@ -13,7 +13,7 @@ type IProps = {
 }
 
 /**
- * Config-page control for granting individual users access to the PM
+ * Config-page control for granting individual users access to the AM
  * Dashboard without assigning them the full Project Manager role (which also
  * grants submission/completion rights they may not need).
  */
@@ -37,10 +37,10 @@ const PmDashboardAccessSettings: FC<IProps> = ({ users, initialSelectedIds, acce
                 : updatePmDashboardAccessAction
             const res = await updateAccess({ add: toAdd, remove: toRemove })
             if (res.ok) {
-                toast.success(accessType === 'fa-assessment-sheet' ? 'FA Assessment Sheet access updated' : 'PM Dashboard access updated')
+                toast.success(accessType === 'fa-assessment-sheet' ? 'FA Assessment Sheet access updated' : 'AM Dashboard access updated')
                 router.refresh()
             } else {
-                toast.error(res.message || `Failed to update ${accessType === 'fa-assessment-sheet' ? 'FA Assessment Sheet' : 'PM Dashboard'} access`)
+                toast.error(res.message || `Failed to update ${accessType === 'fa-assessment-sheet' ? 'FA Assessment Sheet' : 'AM Dashboard'} access`)
             }
         } catch (error) {
             console.error('Failed to update page access', error)
@@ -60,7 +60,7 @@ const PmDashboardAccessSettings: FC<IProps> = ({ users, initialSelectedIds, acce
             allowEmpty
             emptyMessage={accessType === 'fa-assessment-sheet'
                 ? 'No one currently has FA Assessment Sheet access via this override.'
-                : 'No one currently has PM Dashboard access via this override.'}
+                : 'No one currently has AM Dashboard access via this override.'}
             onSelection={handleSave}
         />
     )

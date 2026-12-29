@@ -37,7 +37,7 @@ export default async function DashboardScreensLayout({
             : [];
 
     const resolvedPermissions = resolvePermissions(userPermissions, catalog);
-    // Per-user override, independent of role: granted from Config > PM Dashboard Access.
+    // Per-user override, independent of role: granted from Config > AM Dashboard Access.
     if (me?.canAccessPmDashboard) {
         resolvedPermissions.push(PERMISSIONS.PM_DASHBOARD_ACCESS_OVERRIDE);
     }

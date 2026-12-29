@@ -29,7 +29,12 @@ export const CHARITY_WORKFLOW_STATUS: Record<string, { label: string; descriptio
     },
 }
 
-/** Individual assessment progress (per core area / assessor). */
+/**
+ * Individual assessment progress (per core area / assessor). "Submitted" is
+ * for one area; "Completed" is reserved for the charity-level status once
+ * all 4 areas are submitted (CHARITY_WORKFLOW_STATUS['pending-admin-review']
+ * and later) — don't reuse this map for that charity-level meaning.
+ */
 export const ASSESSMENT_STATUS_LABELS: Record<string, string> = {
     pending: 'Not Started',
     not_started: 'Not Started',
@@ -37,14 +42,14 @@ export const ASSESSMENT_STATUS_LABELS: Record<string, string> = {
     draft: 'In Progress',
     in_progress: 'In Progress',
     'in-progress': 'In Progress',
-    submitted: 'Completed',
-    completed: 'Completed',
+    submitted: 'Submitted',
+    completed: 'Submitted',
 }
 
 export const ASSESSMENT_STATUS_DESCRIPTIONS: Record<string, string> = {
     'Not Started': 'The assessor has not started entering information.',
     'In Progress': 'The assessor has started the assessment, and their progress has been saved.',
-    Completed: 'The assessor has finished the assessment.',
+    Submitted: 'The assessor has finished and submitted this assessment.',
 }
 
 export const EMAIL_SEQUENCE_STATUS: Record<string, { label: string; description: string }> = {
@@ -90,7 +95,7 @@ export const CHARITY_WORKFLOW_STATUS_TOOLTIP =
     'Charity Workflow Status — where the charity is in the review and approval workflow (Unassigned, Open for Review, Pending Approval, Approved, or Ineligible).'
 
 export const ASSESSMENT_STATUS_TOOLTIP =
-    'Assessment Status — whether assessment work has Not Started, is In Progress, or is Completed.'
+    'Assessment Status — whether this individual assessment has Not Started, is In Progress, or has been Submitted.'
 
 export const OVERALL_ASSESSMENT_STATUS_TOOLTIP =
     'Overall Assessment Status — the combined progress of all assessments for this charity.'
@@ -123,12 +128,12 @@ export const TABLE_COLUMN_HELP = {
     assessmentsCompletedCount: {
         title: 'Assessments',
         description:
-            'Overall Assessment Status count — how many of the four assessment areas are Completed (out of 4).',
+            'Overall Assessment Status count — how many of the four assessment areas have been Submitted (out of 4).',
     },
     assessmentProgress: {
         title: 'Progress',
         description:
-            'Overall Assessment Status progress — percentage of the four assessment areas that are Completed.',
+            'Overall Assessment Status progress — percentage of the four assessment areas that have been Submitted.',
     },
     twoPlusYears: {
         title: '2+ years',

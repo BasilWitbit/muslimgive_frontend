@@ -24,7 +24,7 @@ export type StatCardProps = {
     activeLabel?: string
 }
 
-/** Shared clickable metric tile — used by the PM Dashboard and the Charities page so both read as one system. */
+/** Shared clickable metric tile — used by the AM Dashboard and the Charities page so both read as one system. */
 export const StatCard = ({
     title,
     value,

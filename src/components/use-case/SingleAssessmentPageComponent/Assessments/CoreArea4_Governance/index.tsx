@@ -219,7 +219,7 @@ const CoreArea4: FC<CoreArea4Props> = ({ charityId, country = 'united-kingdom', 
             try {
                 const { submitAssessmentAction, editAssessmentAction } = await import('@/app/actions/assessments');
                 const isEdit = status === 'submitted' || status === 'completed';
-                const payload = { charityId, coreArea: 4, answers, ceoName: ceoName?.trim() ? undefined : ceoNameValue.trim() };
+                const payload = { charityId, coreArea: 4, answers, ceoName: ceoNameValue.trim() };
 
                 if (isEdit) {
                     await editAssessmentAction(payload);
@@ -243,7 +243,7 @@ const CoreArea4: FC<CoreArea4Props> = ({ charityId, country = 'united-kingdom', 
 
     const allRequiredFilled = currentForm.questions
         .filter(q => q.required && (!useUkScoring || getQuestionFieldKey(q) !== 'minimum_3_board_members_at_arms_length'))
-        .every(q => Boolean(formVals[getQuestionFieldKey(q)])) && Boolean((ceoName?.trim() || ceoNameValue).trim());
+        .every(q => Boolean(formVals[getQuestionFieldKey(q)])) && Boolean(ceoNameValue.trim());
 
     if (isLoading) {
         return <div className="p-8 text-center text-gray-500">Loading assessment...</div>;
@@ -285,21 +285,17 @@ const CoreArea4: FC<CoreArea4Props> = ({ charityId, country = 'united-kingdom', 
                     .map(question => renderQuestion(question))}
                 <div className="max-w-xl rounded-xl border border-[#E8EEF5] bg-white p-4">
                     <label htmlFor="governance-ceo-name" className="mb-2 block text-sm font-semibold text-[#344054]">
-                        CEO name {!ceoName?.trim() ? <span className="text-red-600">*</span> : null}
+                        CEO name <span className="text-red-600">*</span>
                     </label>
-                    {ceoName?.trim() ? (
-                        <p className="text-sm text-[#101928]">{ceoName}</p>
-                    ) : (
-                        <Input
-                            id="governance-ceo-name"
-                            value={ceoNameValue}
-                            onChange={(event) => setCeoNameValue(event.target.value)}
-                            placeholder="Enter the CEO’s name"
-                            required
-                            disabled={!canEdit}
-                        />
-                    )}
-                    {!ceoName?.trim() ? <p className="mt-1 text-xs text-[#667085]">Required to continue when no CEO name is on file.</p> : null}
+                    <Input
+                        id="governance-ceo-name"
+                        value={ceoNameValue}
+                        onChange={(event) => setCeoNameValue(event.target.value)}
+                        placeholder="Enter the CEO’s name"
+                        required
+                        disabled={!canEdit}
+                    />
+                    <p className="mt-1 text-xs text-[#667085]">Correcting it here updates the charity's record.</p>
                 </div>
                 <div className="max-w-xl rounded-xl border border-[#E8EEF5] bg-white p-4">
                     <label htmlFor="governance-source-link" className="mb-1 block text-sm font-semibold text-[#344054]">

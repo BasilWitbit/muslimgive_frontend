@@ -109,11 +109,17 @@ const FinanceScoringRulesSettings = ({ initialRules }: FinanceScoringRulesSettin
         try {
             const res = await saveFinanceScoringRulesAction(toPayload(rules))
             if (res.ok) {
-                const savedVersion = (res.payload?.data as any)?.version ?? (res.payload as any)?.version
+                const data = (res.payload?.data ?? res.payload) as any
+                const savedVersion = data?.version
                 const next = { ...rules, version: savedVersion, totalScore: expectedTotal }
                 setBaseline(next)
                 setConfirmOpen(false)
-                toast.success('Scoring rules saved — new assessments use these immediately.')
+                const rescoredCount = data?.rescoredCount ?? 0
+                toast.success(
+                    rescoredCount > 0
+                        ? `Scoring rules saved — ${rescoredCount} existing assessment${rescoredCount === 1 ? '' : 's'} re-scored to match.`
+                        : 'Scoring rules saved — new assessments use these immediately.',
+                )
             } else {
                 toast.error(res.message || 'Failed to save scoring rules.')
             }
@@ -233,7 +239,7 @@ const FinanceScoringRulesSettings = ({ initialRules }: FinanceScoringRulesSettin
                 <p className="text-xs text-[#98A2B3]">
                     {baseline.version ? `Version ${baseline.version}` : 'Not saved yet — showing application defaults'}
                     {baseline.createdAt ? ` · saved ${new Date(baseline.createdAt).toLocaleString()}` : ''}
-                    . Saving creates a new version — already-completed assessments keep their original score.
+                    . Saving creates a new version and immediately re-scores every existing assessment with it.
                 </p>
                 <Button
                     onClick={requestSave}
@@ -256,8 +262,8 @@ const FinanceScoringRulesSettings = ({ initialRules }: FinanceScoringRulesSettin
                                 Save new scoring rules?
                             </DialogTitle>
                             <DialogDescription className="text-sm leading-6 text-[#667085]">
-                                This creates a new rules version. It only applies to assessments scored from now on —
-                                charities already assessed keep the score they were given under the previous rules.
+                                This creates a new rules version and re-scores every existing Financial Accountability
+                                assessment with it immediately — every charity's score updates, not just new assessments.
                             </DialogDescription>
                         </DialogHeader>
                     </div>

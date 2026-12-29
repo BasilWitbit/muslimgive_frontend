@@ -62,13 +62,13 @@ const ASSESSMENT_PROGRESS_FILTERS = [
 type AssessmentProgressKey = typeof ASSESSMENT_PROGRESS_FILTERS[number]['key']
 type AssessmentProgress = 'completed' | 'not-completed'
 
-type SortOptionId = 'most-recent' | 'oldest' | 'assigned-newest' | 'assigned-oldest' | 'highest-progress' | 'lowest-progress'
+type SortOptionId = 'most-recent' | 'oldest' | 'assigned-newest' | 'assigned-oldest' | 'highest-progress' | 'lowest-progress' | 'name-asc' | 'name-desc'
 
 const SORT_OPTIONS: Array<{
     id: SortOptionId
     label: string
     description?: string
-    sortBy: 'createdAt' | 'auditsCompleted' | 'firstAssignedAt'
+    sortBy: 'createdAt' | 'auditsCompleted' | 'firstAssignedAt' | 'name'
     order: 'ASC' | 'DESC'
 }> = [
     { id: 'most-recent', label: 'Date Created: Newest First', sortBy: 'createdAt', order: 'DESC' },
@@ -77,6 +77,8 @@ const SORT_OPTIONS: Array<{
     { id: 'assigned-oldest', label: 'Date Assigned: Oldest First', sortBy: 'firstAssignedAt', order: 'ASC' },
     { id: 'highest-progress', label: 'Highest progress', sortBy: 'auditsCompleted', order: 'DESC' },
     { id: 'lowest-progress', label: 'Lowest progress', sortBy: 'auditsCompleted', order: 'ASC' },
+    { id: 'name-asc', label: 'Name: A to Z', sortBy: 'name', order: 'ASC' },
+    { id: 'name-desc', label: 'Name: Z to A', sortBy: 'name', order: 'DESC' },
 ]
 
 type CharitiesPageComponentProps = {

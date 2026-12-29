@@ -126,9 +126,12 @@ export function deriveAssessmentMetrics(values: {
     amount !== null && revenue !== null && revenue > 0
       ? Math.round((amount / revenue) * 10000) / 100
       : null
+  // 2026-12-29 methodology change: Program % (F04) now includes QD spend —
+  // matches the backend's src/audits/finance-assessment.ts exactly.
+  const programAndQd = program !== null && qd !== null ? program + qd : null
   return {
     totalSpend,
-    programPercent: pct(program),
+    programPercent: pct(programAndQd),
     adminPercent: pct(admin),
     fundraisingPercent: pct(fundraising),
     qdPercent: pct(qd),

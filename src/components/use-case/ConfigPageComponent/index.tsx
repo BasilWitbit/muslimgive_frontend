@@ -171,9 +171,9 @@ const ConfigPageComponent = async () => {
 
                 <section className="overflow-hidden rounded-3xl border border-[#E8EEF5] bg-white shadow-[0_18px_50px_rgba(15,23,42,0.045)]">
                     <div className="border-b border-[#E8EEF5] bg-gradient-to-br from-[#F8FBFF] to-white px-5 py-4">
-                        <h3 className="text-lg font-semibold text-[#101928]">PM Dashboard Access</h3>
+                        <h3 className="text-lg font-semibold text-[#101928]">AM Dashboard Access</h3>
                         <p className="mt-1 text-sm text-[#667085]">
-                            Grant individual users access to the PM Dashboard without assigning the full Project Manager role.
+                            Grant individual users access to the AM Dashboard without assigning the full Project Manager role.
                         </p>
                     </div>
                     <div className="p-5">

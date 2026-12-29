@@ -36,7 +36,7 @@ export const PAGES: Page[] = [
     {
         name: 'pm-dashboard',
         path: "/pm-dashboard",
-        heading: 'PM Dashboard',
+        heading: 'AM Dashboard',
         iconName: 'pm-dashboard',
         type: 'menu',
         show: true,

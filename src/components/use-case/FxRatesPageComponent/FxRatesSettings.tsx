@@ -71,7 +71,10 @@ const FxRatesSettings = ({ initialRates }: FxRatesSettingsProps) => {
                 toast.error(res.message || 'Failed to save the FX rate.')
                 return
             }
-            const saved = (res.payload?.data?.data ?? res.payload?.data) as FxRateRecord
+            const saved = (res.payload?.data?.data ?? res.payload?.data) as FxRateRecord & {
+                updatedCount?: number
+                skippedOverrideCount?: number
+            }
             setRates((prev) => {
                 const next = prev.filter((r) => !(r.currencyCode === currencyCode && r.year === year))
                 next.push(saved ?? { id: key, currencyCode, year, rate: rateValue, updatedByUserId: null, createdAt: '', updatedAt: '' })
@@ -86,7 +89,13 @@ const FxRatesSettings = ({ initialRates }: FxRatesSettingsProps) => {
                 setNewYear('')
                 setNewRate('')
             }
-            toast.success(`${currencyCode} rate for ${year} saved — applies to assessments scored from now on.`)
+            const updatedCount = saved?.updatedCount ?? 0
+            const skippedCount = saved?.skippedOverrideCount ?? 0
+            toast.success(
+                updatedCount > 0 || skippedCount > 0
+                    ? `${currencyCode} rate for ${year} saved — updated ${updatedCount} existing ${updatedCount === 1 ? 'charity' : 'charities'}${skippedCount > 0 ? ` (${skippedCount} skipped — manually overridden)` : ''}.`
+                    : `${currencyCode} rate for ${year} saved.`,
+            )
         } catch (error) {
             console.error(error)
             toast.error('Failed to save the FX rate.')
@@ -265,8 +274,8 @@ const FxRatesSettings = ({ initialRates }: FxRatesSettingsProps) => {
                                 {pendingChange?.previousRate != null ? 'Update this rate?' : 'Add this rate?'}
                             </DialogTitle>
                             <DialogDescription className="text-sm leading-6 text-[#667085]">
-                                This only affects assessments scored from now on — charities already saved keep the
-                                rate they were given, even after this change.
+                                This updates every existing charity for this currency and year immediately, not just
+                                future assessments. Charities with a manually-overridden rate are left as-is.
                             </DialogDescription>
                         </DialogHeader>
                         {pendingChange ? (

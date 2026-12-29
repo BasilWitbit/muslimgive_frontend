@@ -296,6 +296,16 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
         () => new Set((me?.roles ?? []).map((role) => String(role).toLowerCase())),
         [me?.roles],
     )
+    // Per-user "AM Dashboard Access" override (granted without any dashboard
+    // role) gives full visibility across all charities, but not any admin
+    // action on them — only an admin role unlocks clicking into a charity or
+    // acting on approval/conflict tasks here. The dashboard-summary scorecard
+    // export stays available either way.
+    const hasDashboardRole = ['operation-manager', 'operations-manager', 'project-manager',
+        'zakat-assessor', 'zakat-auditor', 'zakah-assessor', 'zakah-auditor',
+        'finance-assessor', 'finance-auditor', 'financial-assessor', 'financial-auditor']
+        .some((role) => roleSlugs.has(role))
+    const scorecardOnly = !isAdmin && !hasDashboardRole && Boolean(me?.canAccessPmDashboard)
     const canEditAllAssessmentAreas = isAdmin
         || isAllowed({ anyOf: [PERMISSIONS.CHARITY_MANAGE] })
         || ['operation-manager', 'operations-manager', 'project-manager'].some((role) => roleSlugs.has(role))
@@ -633,13 +643,19 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                 toggleable: false,
                 cell: (row) => (
                     <div className="min-w-0 pr-1">
-                        <Link
-                            href={`/charities/${row.id}`}
-                            className="block truncate text-[13px] font-semibold text-[#101928] hover:text-[#266DD3]"
-                            title={row.name}
-                        >
-                            {row.name}
-                        </Link>
+                        {scorecardOnly ? (
+                            <span className="block truncate text-[13px] font-semibold text-[#101928]" title={row.name}>
+                                {row.name}
+                            </span>
+                        ) : (
+                            <Link
+                                href={`/charities/${row.id}`}
+                                className="block truncate text-[13px] font-semibold text-[#101928] hover:text-[#266DD3]"
+                                title={row.name}
+                            >
+                                {row.name}
+                            </Link>
+                        )}
                         <p className="truncate text-[10px] text-[#98A2B3]">{formatCountry(row.countryCode)}</p>
                     </div>
                 ),
@@ -721,10 +737,10 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                 toggleable: true,
                 cell: (row) => (
                     <div className="grid w-full grid-cols-4 gap-1.5">
-                        <ScoreCell row={row} area="core1" compact canOpen={canEditAssessmentArea('core1')} />
-                        <ScoreCell row={row} area="core2" compact canOpen={canEditAssessmentArea('core2')} />
-                        <ScoreCell row={row} area="core3" compact canOpen={canEditAssessmentArea('core3')} />
-                        <ScoreCell row={row} area="core4" compact canOpen={canEditAssessmentArea('core4')} />
+                        <ScoreCell row={row} area="core1" compact canOpen={!scorecardOnly && canEditAssessmentArea('core1')} />
+                        <ScoreCell row={row} area="core2" compact canOpen={!scorecardOnly && canEditAssessmentArea('core2')} />
+                        <ScoreCell row={row} area="core3" compact canOpen={!scorecardOnly && canEditAssessmentArea('core3')} />
+                        <ScoreCell row={row} area="core4" compact canOpen={!scorecardOnly && canEditAssessmentArea('core4')} />
                     </div>
                 ),
             },
@@ -744,13 +760,21 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                 toggleable: true,
                 cell: (row) => {
                     const score = getOverallDisplayScore(row.reviews, row.overallScorePercent)
+                    const label = score != null ? `${formatAuditScore(score)}/${AUDIT_DISPLAY_MAX.overall}` : '—'
+                    if (scorecardOnly) {
+                        return (
+                            <span className="inline-flex w-full items-center justify-center rounded-md bg-[#EEF4FD]/80 px-1.5 py-1 font-mono text-[11px] font-bold tabular-nums text-[#266DD3]">
+                                {label}
+                            </span>
+                        )
+                    }
                     return (
                         <Link
                             href={`/charities/${row.id}/assessments`}
                             className="inline-flex w-full items-center justify-center rounded-md bg-[#EEF4FD]/80 px-1.5 py-1 font-mono text-[11px] font-bold tabular-nums text-[#266DD3] hover:bg-[#E0ECFF]"
                             title="View assessment history"
                         >
-                            {score != null ? `${formatAuditScore(score)}/${AUDIT_DISPLAY_MAX.overall}` : '—'}
+                            {label}
                         </Link>
                     )
                 },
@@ -845,7 +869,7 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                 ),
             },
         ],
-        [canEditAssessmentArea],
+        [canEditAssessmentArea, scorecardOnly],
     )
 
     const TOGGLEABLE_COLUMNS = useMemo(
@@ -946,9 +970,9 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
         return (
             <div className="mx-auto flex min-h-[45vh] w-full max-w-3xl items-center justify-center px-4 py-10">
                 <div className="w-full rounded-2xl border border-[#E8EEF5] bg-white p-8 text-center shadow-[0_10px_40px_rgba(15,23,42,0.05)]">
-                    <h1 className="text-lg font-semibold text-[#101928]">PM Dashboard data unavailable</h1>
+                    <h1 className="text-lg font-semibold text-[#101928]">AM Dashboard data unavailable</h1>
                     <p className="mt-2 text-sm text-[#667085]">
-                        We couldn&apos;t load the dashboard data for this account. Please try again, or ask an administrator to check your PM Dashboard access.
+                        We couldn&apos;t load the dashboard data for this account. Please try again, or ask an administrator to check your AM Dashboard access.
                     </p>
                     <Button className="mt-5" onClick={() => router.refresh()}>
                         Try again
@@ -1447,7 +1471,8 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">All progress</SelectItem>
-                                        <SelectItem value="completed">{ASSESSMENT_STATUS_LABELS.completed}</SelectItem>
+                                        {/* Charity-level: all 4 areas submitted — not the per-area ASSESSMENT_STATUS_LABELS meaning. */}
+                                        <SelectItem value="completed">Completed</SelectItem>
                                         <SelectItem value="in_progress">{ASSESSMENT_STATUS_LABELS.in_progress}</SelectItem>
                                         <SelectItem value="assigned">Assigned to assessors</SelectItem>
                                         <SelectItem value="not_started">{ASSESSMENT_STATUS_LABELS.not_started}</SelectItem>

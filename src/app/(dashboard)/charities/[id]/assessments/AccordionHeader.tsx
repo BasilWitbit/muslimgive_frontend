@@ -20,8 +20,10 @@ const statusDisplayMeta: Record<AssessmentStatus, { label: string; bg: string; t
     pending: { label: 'Not Started', bg: '#FFF7ED', text: '#C2410C', border: '#FDBA74' },
     'in-progress': { label: 'In Progress', bg: '#EFF6FF', text: '#1D4ED8', border: '#93C5FD' },
     draft: { label: 'In Progress', bg: '#F3F4F6', text: '#4B5563', border: '#D1D5DB' },
-    submitted: { label: 'Completed', bg: '#ECFDF5', text: '#047857', border: '#6EE7B7' },
-    completed: { label: 'Completed', bg: '#ECFDF5', text: '#047857', border: '#6EE7B7' },
+    // Per individual area — "Completed" is reserved for the charity-level
+    // status once all 4 areas are submitted (see CharityPreviewCard / status-labels).
+    submitted: { label: 'Submitted', bg: '#ECFDF5', text: '#047857', border: '#6EE7B7' },
+    completed: { label: 'Submitted', bg: '#ECFDF5', text: '#047857', border: '#6EE7B7' },
 }
 
 const AccordionHeader: FC<IProps> = ({ title, subTitle, ratingBand, score, displayMax, status, accentColor, mandatoryResult, mandatoryApplicable = true }) => {

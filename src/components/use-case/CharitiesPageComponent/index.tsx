@@ -3,6 +3,7 @@ import AddIcon from '@/components/common/IconComponents/AddIcon'
 import ControlledSearchBarComponent from '@/components/common/SearchBarComponent/ControlledSearchBarComponent'
 import { Button } from '@/components/ui/button'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import LinkComponent from '@/components/common/LinkComponent'
 import KanbanTabularToggle, { ViewsType } from '../KanbanTabularToggle'
 import EmailIcon from '@/components/common/IconComponents/EmailIcon'
@@ -115,6 +116,14 @@ const getSavedRowsPerPage = () => {
 }
 
 const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignmentCandidatesByRole }) => {
+    const router = useRouter()
+    const searchParams = useSearchParams()
+    // Deep-link support for dashboard cards (e.g. Home page "View charities to start →").
+    // Read once on mount; the values then live entirely in local filter state.
+    const [initialDeepLink] = useState(() => ({
+        progress: (searchParams.get('progress') as ProgressFilter | null) || 'all',
+        ids: (searchParams.get('ids') || '').split(',').map((s) => s.trim()).filter(Boolean),
+    }))
     const [queryInput, setQueryInput] = useState('')
     const [view, setView] = useState<ViewsType>('tabular');
     const [openBulkEmailModal, setOpenBulkEmailModal] = useState(false)
@@ -173,7 +182,10 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
     }, [loadMetrics])
 
     // Which summary card is selected; the list only shows that card's charities.
-    const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all')
+    const [progressFilter, setProgressFilter] = useState<ProgressFilter>(initialDeepLink.progress)
+    // Restricts the list to a specific pre-computed set of charity IDs — set via a
+    // dashboard card link (e.g. Home page "Not Started" → these exact charities).
+    const [idsFilter, setIdsFilter] = useState<string[]>(initialDeepLink.ids)
 
     // Filter states
     const [statusFilters, setStatusFilters] = useState<string[]>([])
@@ -276,6 +288,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                 order: filters.order,
                 submittedByCoreArea: submittedByCoreArea ? Number(submittedByCoreArea) as 1 | 2 | 3 | 4 : undefined,
                 submittedByUserIds: submittedByUserIds.length ? submittedByUserIds : undefined,
+                ids: idsFilter.length ? idsFilter : undefined,
                 // The table is paginated by the API; 100 is the most it returns per request.
                 limit: view === 'kanban' ? 100 : rowsPerPage,
             }
@@ -328,6 +341,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
             order: filters.order,
             submittedByCoreArea: submittedByCoreArea ? Number(submittedByCoreArea) as 1 | 2 | 3 | 4 : undefined,
             submittedByUserIds: submittedByUserIds.length ? submittedByUserIds : undefined,
+            ids: idsFilter.length ? idsFilter : undefined,
             limit: 100,
         }
         const collected: { id: string; name: string }[] = []
@@ -442,11 +456,11 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
 
         const handler = setTimeout(loadCharities, queryInput.trim() ? 300 : 100)
         return () => clearTimeout(handler)
-    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, charitiesPage, rowsPerPage, view, viewAsUserId, submittedByCoreArea, submittedByUserIds])
+    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, charitiesPage, rowsPerPage, view, viewAsUserId, submittedByCoreArea, submittedByUserIds, idsFilter])
 
     useEffect(() => {
         setCharitiesPage(1)
-    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, viewAsUserId, submittedByCoreArea, submittedByUserIds])
+    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, viewAsUserId, submittedByCoreArea, submittedByUserIds, idsFilter])
 
     // Clicking the selected card again goes back to the full list.
     const getCardFilterProps = (filter: ProgressFilter) => ({
@@ -488,6 +502,25 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
 
     return (
         <div className="space-y-5 pb-6">
+            {idsFilter.length > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D8E7FA] bg-[#F4F8FE] px-4 py-3 text-sm text-[#344054]">
+                    <span>
+                        Showing <span className="font-semibold tabular-nums text-[#185ABC]">{charitiesResultTotal}</span> charit{charitiesResultTotal === 1 ? 'y' : 'ies'} from your dashboard selection.
+                    </span>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs font-semibold text-[#266DD3]"
+                        onClick={() => {
+                            setIdsFilter([])
+                            router.replace('/charities')
+                        }}
+                    >
+                        <X className="mr-1 h-3 w-3" />
+                        Clear
+                    </Button>
+                </div>
+            ) : null}
             {hasActiveFilters ? (
                 <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#D8E7FA] bg-[#F4F8FE] px-4 py-3 text-sm text-[#344054]">
                     <span className="font-semibold tabular-nums text-[#185ABC]">

@@ -24,3 +24,11 @@ export const resendInviteAction = async (email: string): Promise<ResponseType> =
 export const updateUserStatusAction = async (userId: string, isActive: boolean): Promise<ResponseType> => {
     return await _patch(`/admin/users/${userId}/status`, { isActive });
 }
+
+/**
+ * PATCH /admin/users/{id}/email
+ * Correct a user's email address directly, as admin — no verification step.
+ */
+export const updateUserEmailAction = async (userId: string, email: string): Promise<ResponseType> => {
+    return await _patch(`/admin/users/${userId}/email`, { email });
+}

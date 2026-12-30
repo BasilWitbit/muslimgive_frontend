@@ -34,6 +34,8 @@ export type ListCharitiesParams = {
     /** "Submitted by" search — which area to check; must be paired with submittedByUserIds. */
     submittedByCoreArea?: 1 | 2 | 3 | 4;
     submittedByUserIds?: string[];
+    /** Restrict to this specific set of charity IDs — used by dashboard cards that link to a pre-computed list. */
+    ids?: string[];
 }
 
 /**
@@ -111,6 +113,9 @@ export const listCharitiesAction = async (params: ListCharitiesParams, useCache 
     if (params.submittedByCoreArea) query.append('submittedByCoreArea', params.submittedByCoreArea.toString());
     if (params.submittedByUserIds && params.submittedByUserIds.length > 0) {
         query.append('submittedByUserIds', params.submittedByUserIds.join(','));
+    }
+    if (params.ids && params.ids.length > 0) {
+        query.append('ids', params.ids.join(','));
     }
 
     const endpoint = `/charities?${query.toString()}`;

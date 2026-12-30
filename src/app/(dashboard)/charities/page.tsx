@@ -1,5 +1,5 @@
 import CharitiesPageComponent from '@/components/use-case/CharitiesPageComponent'
-import React from 'react'
+import React, { Suspense } from 'react'
 import { listUsersAction, listReadOnlyUsersAction } from '@/app/actions/users'
 import { buildAssignmentCandidatesByRole } from '@/lib/assignment-candidates'
 
@@ -14,7 +14,9 @@ const Charities = async () => {
     const assignmentCandidatesByRole = buildAssignmentCandidatesByRole(allUsers, readOnlyUsers)
 
     return (
-        <CharitiesPageComponent assignmentCandidatesByRole={assignmentCandidatesByRole} />
+        <Suspense fallback={<div className="p-6 text-sm text-[#667085]">Loading charities…</div>}>
+            <CharitiesPageComponent assignmentCandidatesByRole={assignmentCandidatesByRole} />
+        </Suspense>
     )
 }
 

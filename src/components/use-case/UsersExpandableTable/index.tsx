@@ -11,8 +11,9 @@ import AccordionHeader from './AccordionHeader'
 import UserRowActions from './UserRowActions'
 import UserData from './UserData'
 import { Button } from '@/components/ui/button'
-import { Settings } from 'lucide-react'
+import { Mail, Settings } from 'lucide-react'
 import EditUserRolesModal from '../UsersPageComponent/EditUserRolesModal'
+import EditUserEmailModal from '../UsersPageComponent/EditUserEmailModal'
 import Can from '@/components/common/Can'
 import { PERMISSIONS } from '@/lib/permissions-config'
 
@@ -43,6 +44,7 @@ type IProps = {
 const UsersExpandableTable: FC<IProps> = ({ rows, onToggleStatus, onDelete }) => {
     const [openId, setOpenId] = useState<string | null>(null)
     const [editingUser, setEditingUser] = useState<{ id: string, name: string } | null>(null)
+    const [editingEmailUser, setEditingEmailUser] = useState<{ id: string, name: string, email: string } | null>(null)
 
     return (
         <Accordion type="single" collapsible className="space-y-3">
@@ -84,7 +86,18 @@ const UsersExpandableTable: FC<IProps> = ({ rows, onToggleStatus, onDelete }) =>
                             </div>
                         </div>
                         <AccordionContent className="border-t border-[#E8EEF5] bg-gradient-to-b from-[#FBFCFE] to-white p-0">
-                            <div className="flex justify-end px-4 pt-4">
+                            <div className="flex justify-end gap-2 px-4 pt-4">
+                                <Can anyOf={[PERMISSIONS.USER_MANAGE, PERMISSIONS.USER_UPDATE]}>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="rounded-xl border-[#DDE7F3] bg-white text-[#344054] hover:bg-[#F3F6FB]"
+                                        onClick={() => setEditingEmailUser({ id: eachUser.id, name: `${eachUser.firstName} ${eachUser.lastName}`, email: eachUser.email })}
+                                    >
+                                        <Mail className="mr-2 h-4 w-4" />
+                                        Edit Email
+                                    </Button>
+                                </Can>
                                 <Can anyOf={[PERMISSIONS.ROLE_ASSIGN, PERMISSIONS.ROLE_MANAGE]}>
                                     <Button
                                         variant="outline"
@@ -120,6 +133,16 @@ const UsersExpandableTable: FC<IProps> = ({ rows, onToggleStatus, onDelete }) =>
                     onOpenChange={(open) => !open && setEditingUser(null)}
                     userId={editingUser.id}
                     userName={editingUser.name}
+                />
+            )}
+
+            {editingEmailUser && (
+                <EditUserEmailModal
+                    open={!!editingEmailUser}
+                    onOpenChange={(open) => !open && setEditingEmailUser(null)}
+                    userId={editingEmailUser.id}
+                    userName={editingEmailUser.name}
+                    currentEmail={editingEmailUser.email}
                 />
             )}
         </Accordion>

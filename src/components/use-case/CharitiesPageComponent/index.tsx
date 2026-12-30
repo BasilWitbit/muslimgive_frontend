@@ -27,6 +27,7 @@ import {
     getCharitiesViewAsAction,
     type ViewAsCandidate,
 } from '@/app/actions/charities'
+import { getMyAssignmentsSummaryAction } from '@/app/actions/assessments'
 import { StatCard, STAT_TONES } from '@/components/common/StatCard'
 import { CheckCircle, CircleDashed, Clock, Eye, FileText, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -181,11 +182,34 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
         loadMetrics()
     }, [loadMetrics])
 
+    // "Your Progress" — this signed-in user's own assigned charities, same figures as
+    // the daily progress digest email, surfaced here so it doesn't require checking email.
+    const [mySummary, setMySummary] = useState<{
+        totalCharities: number
+        notStarted: number
+        inProgress: number
+        completed: number
+        notStartedIds: string[]
+        inProgressIds: string[]
+        completedIds: string[]
+    } | null>(null)
+    const [mySummaryLoading, setMySummaryLoading] = useState(true)
+
+    useEffect(() => {
+        getMyAssignmentsSummaryAction().then((res) => {
+            if (res.ok) setMySummary(res.payload?.data?.data ?? null)
+            setMySummaryLoading(false)
+        })
+    }, [])
+
     // Which summary card is selected; the list only shows that card's charities.
     const [progressFilter, setProgressFilter] = useState<ProgressFilter>(initialDeepLink.progress)
     // Restricts the list to a specific pre-computed set of charity IDs — set via a
     // dashboard card link (e.g. Home page "Not Started" → these exact charities).
     const [idsFilter, setIdsFilter] = useState<string[]>(initialDeepLink.ids)
+    // Which "Your Progress" card is selected, purely for the active/pressed styling —
+    // the actual filtering is done via idsFilter above.
+    const [activeMyBucket, setActiveMyBucket] = useState<'notStarted' | 'inProgress' | 'completed' | null>(null)
 
     // Filter states
     const [statusFilters, setStatusFilters] = useState<string[]>([])
@@ -468,6 +492,21 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
         onClick: () => setProgressFilter(progressFilter === filter ? 'all' : filter),
     })
 
+    // Same idea for the personal "Your Progress" cards, which filter by a specific
+    // set of charity IDs (computed per-user) rather than the charity-level progress enum.
+    const getMyCardFilterProps = (bucket: 'notStarted' | 'inProgress' | 'completed', ids: string[]) => ({
+        active: activeMyBucket === bucket,
+        onClick: () => {
+            if (activeMyBucket === bucket) {
+                setActiveMyBucket(null)
+                setIdsFilter([])
+            } else {
+                setActiveMyBucket(bucket)
+                setIdsFilter(ids)
+            }
+        },
+    })
+
     const handleRowsPerPageChange = (nextRowsPerPage: number) => {
         setRowsPerPage(nextRowsPerPage)
         setCharitiesPage(1)
@@ -513,6 +552,7 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                         className="h-7 px-2 text-xs font-semibold text-[#266DD3]"
                         onClick={() => {
                             setIdsFilter([])
+                            setActiveMyBucket(null)
                             router.replace('/charities')
                         }}
                     >
@@ -534,6 +574,49 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                     ))}
                 </div>
             ) : null}
+            <div className="overflow-hidden rounded-3xl border border-[#D8E7FA] bg-gradient-to-br from-[#F4F8FE] via-white to-[#F0FBFF] p-4 shadow-[0_8px_24px_rgba(15,23,42,0.035)] sm:p-5">
+                <div className="mb-3">
+                    <h2 className="text-sm font-semibold text-[#101928]">Your Progress</h2>
+                    <p className="text-xs text-[#667085]">
+                        The charities assigned to you — same figures as your daily progress email, right here.
+                    </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <StatCard
+                        title="Assigned to You"
+                        value={mySummaryLoading ? '—' : mySummary?.totalCharities ?? 0}
+                        subtitle="In your workspace"
+                        icon={Users}
+                        tone={STAT_TONES.total}
+                    />
+                    <StatCard
+                        title="Not Started"
+                        value={mySummaryLoading ? '—' : mySummary?.notStarted ?? 0}
+                        subtitle="Awaiting your assessment"
+                        icon={CircleDashed}
+                        tone={STAT_TONES.notStarted}
+                        {...getMyCardFilterProps('notStarted', mySummary?.notStartedIds ?? [])}
+                    />
+                    <StatCard
+                        title="In Progress"
+                        value={mySummaryLoading ? '—' : mySummary?.inProgress ?? 0}
+                        subtitle="Pending completion"
+                        icon={Clock}
+                        tone={STAT_TONES.inProgress}
+                        {...getMyCardFilterProps('inProgress', mySummary?.inProgressIds ?? [])}
+                    />
+                    <StatCard
+                        title="Completed"
+                        value={mySummaryLoading ? '—' : mySummary?.completed ?? 0}
+                        subtitle="Submitted by you"
+                        icon={CheckCircle}
+                        tone={STAT_TONES.completed}
+                        {...getMyCardFilterProps('completed', mySummary?.completedIds ?? [])}
+                    />
+                </div>
+            </div>
+
+            <h2 className="text-sm font-semibold text-[#101928]">Charities Overview</h2>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
                 <StatCard
                     title="Total Charities"

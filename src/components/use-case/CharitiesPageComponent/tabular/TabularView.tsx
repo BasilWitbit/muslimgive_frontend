@@ -23,6 +23,7 @@ import { assignRolesToCharityAction, deleteCharityAction, getCharityAction, send
 import ModelComponentWithExternalControl from '@/components/common/ModelComponent/ModelComponentWithExternalControl'
 import AssignProjectManager from '@/components/use-case/SingleCharityPageComponent/models/AssignProjectManager'
 import BulkAssignModal from '../BulkAssignModal'
+import BulkEmailTrackerModal from '../BulkEmailTrackerModal'
 import { ASSIGN_ROLE_MODAL_CONFIG } from '../assign-role-config'
 import { toast } from 'sonner'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -42,6 +43,7 @@ import {
     type AuditCoreAreaKey,
 } from '@/lib/audit-score-display'
 import CharityTeamPopover from './CharityTeamPopover'
+import EmailTrackerPopover from './EmailTrackerPopover'
 import { CHARITY_ROLE_ALIASES, formatAssignmentLabel, getMembersForRole } from '@/lib/assignment-candidates'
 import { useCharityNavigation } from '@/hooks/use-charity-navigation'
 import { cn } from '@/lib/utils'
@@ -212,6 +214,7 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
 
     // Bulk assign state
     const [showBulkAssignModal, setShowBulkAssignModal] = React.useState(false)
+    const [showBulkEmailTrackerModal, setShowBulkEmailTrackerModal] = React.useState(false)
 
     // Expandable row states
     const [expandedId, setExpandedId] = React.useState<string | null>(null)
@@ -443,7 +446,7 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
         }
     }
 
-    const colCount = 11 // number of table columns
+    const colCount = 12 // number of table columns
     const headCell =
         'px-2 py-3 text-left text-[10px] font-semibold uppercase leading-none tracking-[0.06em] text-[#98A2B3]'
     const bodyCell = 'px-2 py-2.5 align-middle'
@@ -465,6 +468,16 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
                                 onClick={() => setShowBulkAssignModal(true)}
                             >
                                 <UserPlus className="mr-1.5 h-4 w-4" /> Assign selected
+                            </Button>
+                        ) : null}
+                        {canAssignAssessor ? (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="border-[#D7E2F0] text-[#266DD3] hover:bg-[#EEF4FC]"
+                                onClick={() => setShowBulkEmailTrackerModal(true)}
+                            >
+                                <Mail className="mr-1.5 h-4 w-4" /> Mark email sent
                             </Button>
                         ) : null}
                         {canDeleteCharity ? (
@@ -578,6 +591,13 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
                                     sequence
                                 </span>
                             </ColumnHeadingHelp>
+                        </TableHead>
+                        <TableHead className={cn(headCell, 'hidden w-[7%] xl:table-cell')}>
+                            <span className="inline-block text-center leading-tight" title="Manual record of the 4 assessment emails sent to this charity — tracking only, not sent by the platform.">
+                                Assessment
+                                <br />
+                                emails
+                            </span>
                         </TableHead>
                         <TableHead className={cn(headCell, 'w-[8%] text-center')}>
                             <ColumnHeadingHelp hideIcon description={TABLE_COLUMN_HELP.actions.description}>
@@ -783,6 +803,10 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
                                         </Badge>
                                     </TableCell>
 
+                                    <TableCell className={cn(bodyCell, 'hidden max-w-0 xl:table-cell')}>
+                                        <EmailTrackerPopover charityId={c.id} emailTracker={c.emailTracker} canEdit={canAssignAssessor} />
+                                    </TableCell>
+
                                     <TableCell className={cn(bodyCell, 'max-w-0')}>
                                         <div className="flex items-center justify-center gap-0.5">
                                             <Can anyOf={[PERMISSIONS.SEND_EMAIL_CHARITY_OWNER]}>
@@ -895,12 +919,18 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
                                                                 const meta = CORE_AREA_META[key]
                                                                 const statusStyle = getCoreAreaStatusMeta(area.status)
                                                                 const isPending = area.status === 'pending'
-                                                                // Each area publishes its own score as soon as that area is submitted;
-                                                                // other areas may still be underway.
+                                                                // Only gates the "submitted by" line and the mandatory-result badge —
+                                                                // both genuinely only apply once the area is actually finished.
                                                                 const isAssessmentFinished = area.status === 'completed' || area.status === 'submitted'
                                                                 const displayScore = getAreaDisplayScore(area, meta.displayMax)
                                                                 const zakatScores = key === 'core3' ? getZakatDisplayScores(area) : null
-                                                                const coreAreaBand = !isAssessmentFinished ? null : key === 'core1'
+                                                                // Core areas publish a live score as soon as there's anything to
+                                                                // score — most visibly Zakah's v15 engine, which scores a draft
+                                                                // as ratings come in. Gating this on "finished" (like the badge/
+                                                                // mandatory-result below still does) hid a real score the AM
+                                                                // Dashboard already shows for the same assessment.
+                                                                const hasScore = key === 'core3' ? zakatScores?.weightageScore != null : displayScore !== null
+                                                                const coreAreaBand = !hasScore ? null : key === 'core1'
                                                                     ? computeCoreArea1RatingBandFromReview(area.score, area.totalScore)
                                                                     : key === 'core2'
                                                                         ? computeCoreArea2RatingBandFromReview(area.score, area.totalScore, area.ratingBand)
@@ -972,7 +1002,7 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
                                                                         </div>
 
                                                                         <div className="flex min-h-[92px] flex-col">
-                                                                            {!isAssessmentFinished ? (
+                                                                            {!hasScore ? (
                                                                                 <div className="flex flex-1 items-start justify-center rounded-xl border border-dashed border-[#E4E7EC] bg-[#FAFBFC] px-3 py-4 text-center text-xs italic text-[#667085]">
                                                                                     {isPending ? 'Not yet assessed' : 'Assessment in progress'}
                                                                                 </div>
@@ -1138,6 +1168,17 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
                     charities={selectedCharities}
                     assignmentCandidates={assignmentCandidates}
                     onAssigned={() => {
+                        onRefresh?.()
+                        router.refresh()
+                    }}
+                />
+            ) : null}
+            {showBulkEmailTrackerModal ? (
+                <BulkEmailTrackerModal
+                    open={showBulkEmailTrackerModal}
+                    onOpenChange={setShowBulkEmailTrackerModal}
+                    charities={selectedCharities}
+                    onUpdated={() => {
                         onRefresh?.()
                         router.refresh()
                     }}

@@ -72,6 +72,14 @@ const ASSESSMENT_PROGRESS_FILTERS = [
 type AssessmentProgressKey = typeof ASSESSMENT_PROGRESS_FILTERS[number]['key']
 type AssessmentProgress = 'completed' | 'not-completed'
 
+/** Which assignment-candidate list to pick "submitted by" team members from, per assessment area. */
+const SUBMITTED_BY_AREA_OPTIONS = [
+    { value: '1', label: 'Charity Legitimacy', candidatesKey: 'projectManager' } as const,
+    { value: '2', label: 'Financial Accountability', candidatesKey: 'financeAssessor' } as const,
+    { value: '3', label: 'Zakah Policy', candidatesKey: 'zakatAssessor' } as const,
+    { value: '4', label: 'Governance & Leadership (G&L)', candidatesKey: 'projectManager' } as const,
+]
+
 type SortOptionId = 'most-recent' | 'oldest' | 'assigned-newest' | 'assigned-oldest' | 'highest-progress' | 'lowest-progress' | 'name-asc' | 'name-desc'
 
 const SORT_OPTIONS: Array<{
@@ -177,6 +185,11 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
     const [teamMemberFilter, setTeamMemberFilter] = useState('')
     const [openFilterPopover, setOpenFilterPopover] = useState(false)
 
+    // "Submitted by" search: pick an assessment area, then the team member(s)
+    // whose submission on that area should match.
+    const [submittedByCoreArea, setSubmittedByCoreArea] = useState<'' | '1' | '2' | '3' | '4'>('')
+    const [submittedByUserIds, setSubmittedByUserIds] = useState<string[]>([])
+
     // Sort state — each option bundles a field + direction into one named choice.
     const [sortOption, setSortOption] = useState<SortOptionId>('most-recent')
     const { sortBy, order } = SORT_OPTIONS.find((o) => o.id === sortOption) ?? SORT_OPTIONS[0]
@@ -230,6 +243,16 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                 : undefined,
         communication: c.communication ?? null,
         auditTimeline: c.auditTimeline ?? null,
+        emailTracker: c.emailTracker ?? {
+            email1Sent: Boolean(c.email1Sent),
+            email1SentAt: c.email1SentAt ?? null,
+            email2Sent: Boolean(c.email2Sent),
+            email2SentAt: c.email2SentAt ?? null,
+            email3Sent: Boolean(c.email3Sent),
+            email3SentAt: c.email3SentAt ?? null,
+            email4Sent: Boolean(c.email4Sent),
+            email4SentAt: c.email4SentAt ?? null,
+        },
     })
 
     const fetchCharities = async (search: string, filters: any = {}, page = 1) => {
@@ -249,6 +272,8 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                 progress: progressFilter === 'all' ? undefined : progressFilter,
                 sortBy: filters.sortBy,
                 order: filters.order,
+                submittedByCoreArea: submittedByCoreArea ? Number(submittedByCoreArea) as 1 | 2 | 3 | 4 : undefined,
+                submittedByUserIds: submittedByUserIds.length ? submittedByUserIds : undefined,
                 // The table is paginated by the API; 100 is the most it returns per request.
                 limit: view === 'kanban' ? 100 : rowsPerPage,
             }
@@ -299,6 +324,8 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
             progress: progressFilter === 'all' ? undefined : progressFilter,
             sortBy: filters.sortBy,
             order: filters.order,
+            submittedByCoreArea: submittedByCoreArea ? Number(submittedByCoreArea) as 1 | 2 | 3 | 4 : undefined,
+            submittedByUserIds: submittedByUserIds.length ? submittedByUserIds : undefined,
             limit: 100,
         }
         const collected: { id: string; name: string }[] = []
@@ -413,11 +440,11 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
 
         const handler = setTimeout(loadCharities, queryInput.trim() ? 300 : 100)
         return () => clearTimeout(handler)
-    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, charitiesPage, rowsPerPage, view, viewAsUserId])
+    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, charitiesPage, rowsPerPage, view, viewAsUserId, submittedByCoreArea, submittedByUserIds])
 
     useEffect(() => {
         setCharitiesPage(1)
-    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, viewAsUserId])
+    }, [queryInput, statusFilters, categoryFilters, countryFilter, zakatFilter, islamicFilter, assessmentProgressFilters, progressFilter, sortBy, order, viewAsUserId, submittedByCoreArea, submittedByUserIds])
 
     // Clicking the selected card again goes back to the full list.
     const getCardFilterProps = (filter: ProgressFilter) => ({
@@ -443,7 +470,8 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
     const hasActiveFilters = Boolean(
         queryInput.trim() || statusFilters.length || categoryFilters.length || countryFilter ||
         zakatFilter !== undefined || islamicFilter !== undefined ||
-        Object.keys(assessmentProgressFilters).length || normalizedTeamMemberFilter,
+        Object.keys(assessmentProgressFilters).length || normalizedTeamMemberFilter ||
+        submittedByUserIds.length,
     )
     const matchingCharityCount = normalizedTeamMemberFilter ? searchedRows.length : charitiesResultTotal
     const selectedStatusLabels = statusFilters
@@ -539,6 +567,8 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                                             setIslamicFilter(undefined)
                                             setAssessmentProgressFilters({})
                                             setTeamMemberFilter('')
+                                            setSubmittedByCoreArea('')
+                                            setSubmittedByUserIds([])
                                         }}>Clear all</Button>
                                     </div>
                                 </div>
@@ -631,6 +661,48 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
                                             </Select>
                                         </div>
                                     ))}
+                                </div>
+
+                                <div className="flex flex-col gap-2">
+                                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#98A2B3]">Submitted by</span>
+                                    <Select
+                                        value={submittedByCoreArea || 'all'}
+                                        onValueChange={(value) => {
+                                            setSubmittedByCoreArea(value === 'all' ? '' : (value as '1' | '2' | '3' | '4'))
+                                            setSubmittedByUserIds([])
+                                        }}
+                                    >
+                                        <SelectTrigger className="h-9 w-full rounded-lg bg-white">
+                                            <SelectValue placeholder="Assessment area" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">Any area</SelectItem>
+                                            {SUBMITTED_BY_AREA_OPTIONS.map((o) => (
+                                                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    {submittedByCoreArea ? (
+                                        (() => {
+                                            const areaOption = SUBMITTED_BY_AREA_OPTIONS.find((o) => o.value === submittedByCoreArea)
+                                            const candidates = areaOption ? (assignmentCandidatesByRole?.[areaOption.candidatesKey] ?? []) : []
+                                            if (candidates.length === 0) {
+                                                return <p className="text-xs text-[#98A2B3]">No team members found for this area.</p>
+                                            }
+                                            return candidates.map((member) => (
+                                                <div key={member.id} className="flex items-center justify-between rounded-xl border border-[#EEF2F6] bg-[#FBFCFE] px-3 py-2">
+                                                    <Label htmlFor={`submitted-by-${member.id}`} className="text-sm font-medium text-[#344054]">{member.name}</Label>
+                                                    <Switch
+                                                        id={`submitted-by-${member.id}`}
+                                                        checked={submittedByUserIds.includes(member.id)}
+                                                        onCheckedChange={(checked) => {
+                                                            setSubmittedByUserIds((prev) => checked ? [...prev, member.id] : prev.filter((id) => id !== member.id))
+                                                        }}
+                                                    />
+                                                </div>
+                                            ))
+                                        })()
+                                    ) : null}
                                 </div>
 
                                 <div className="flex flex-col gap-2">

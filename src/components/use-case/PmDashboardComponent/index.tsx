@@ -17,6 +17,7 @@ import { usePageNavigationDismiss } from '@/hooks/use-page-navigation'
 import { cn } from '@/lib/utils'
 import { usePermissions } from '@/components/common/permissions-provider'
 import { PERMISSIONS } from '@/lib/permissions-config'
+import EmailTrackerPopover from '@/components/use-case/CharitiesPageComponent/tabular/EmailTrackerPopover'
 import StatusPill from '@/components/common/StatusPill'
 import { StatCard, STAT_TONES } from '@/components/common/StatCard'
 import { CHARITY_STATUS_LABELS } from '@/components/use-case/SingleCharityPageComponent/CharityDetailPremium'
@@ -117,6 +118,12 @@ type AssessmentRow = {
     }
     nextAssessmentDueAt: string | null
     profilePublishedAt: string | null
+    emailTracker?: {
+        email1Sent: boolean; email1SentAt: string | null
+        email2Sent: boolean; email2SentAt: string | null
+        email3Sent: boolean; email3SentAt: string | null
+        email4Sent: boolean; email4SentAt: string | null
+    }
     reviews: {
         eligibility: string
         core1: CoreReview
@@ -847,6 +854,25 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                             —
                         </span>
                     ),
+            },
+            {
+                id: 'emailTracker',
+                header: (
+                    <span className="inline-block text-center leading-tight" title="Manual record of the 4 assessment emails sent to this charity — tracking only, not sent by the platform.">
+                        Assessment
+                        <br />
+                        emails
+                    </span>
+                ),
+                toggleLabel: 'Assessment emails',
+                className: 'overflow-hidden text-center',
+                widthWeight: 7,
+                toggleable: true,
+                cell: (row) => (
+                    <div className="flex justify-center">
+                        <EmailTrackerPopover charityId={row.id} emailTracker={row.emailTracker ?? null} canEdit={!scorecardOnly} />
+                    </div>
+                ),
             },
             {
                 id: 'scorecard',

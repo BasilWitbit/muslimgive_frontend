@@ -122,6 +122,16 @@ const CharityDetailsPage = async ({ params }: { params: Promise<{ id: string }> 
         createdAt: c.createdAt ?? null,
         assessmentStartedAt: c.assessmentStartedAt ?? null,
         assessmentUpdatedAt: c.assessmentUpdatedAt ?? null,
+        emailTracker: {
+            email1Sent: Boolean(c.email1Sent),
+            email1SentAt: c.email1SentAt ?? null,
+            email2Sent: Boolean(c.email2Sent),
+            email2SentAt: c.email2SentAt ?? null,
+            email3Sent: Boolean(c.email3Sent),
+            email3SentAt: c.email3SentAt ?? null,
+            email4Sent: Boolean(c.email4Sent),
+            email4SentAt: c.email4SentAt ?? null,
+        },
     }
 
 

@@ -175,6 +175,17 @@ export type SingleCharityType = {
         core3?: string | null
         core4?: string | null
     } | null,
+    /** Manual "have we sent this charity its 4 assessment emails yet" tracker — record-keeping only. */
+    emailTracker?: {
+        email1Sent: boolean
+        email1SentAt: string | null
+        email2Sent: boolean
+        email2SentAt: string | null
+        email3Sent: boolean
+        email3SentAt: string | null
+        email4Sent: boolean
+        email4SentAt: string | null
+    } | null,
     reviews?: {
         eligibility: string
         core1: CoreAreaReview

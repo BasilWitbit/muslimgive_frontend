@@ -31,6 +31,9 @@ export type ListCharitiesParams = {
     coreArea3Status?: 'completed' | 'not-completed';
     coreArea4Status?: 'completed' | 'not-completed';
     progress?: 'assigned' | 'in_progress' | 'completed' | 'not_started';
+    /** "Submitted by" search — which area to check; must be paired with submittedByUserIds. */
+    submittedByCoreArea?: 1 | 2 | 3 | 4;
+    submittedByUserIds?: string[];
 }
 
 /**
@@ -103,6 +106,10 @@ export const listCharitiesAction = async (params: ListCharitiesParams, useCache 
     if (params.coreArea3Status) query.append('coreArea3Status', params.coreArea3Status);
     if (params.coreArea4Status) query.append('coreArea4Status', params.coreArea4Status);
     if (params.progress) query.append('progress', params.progress);
+    if (params.submittedByCoreArea) query.append('submittedByCoreArea', params.submittedByCoreArea.toString());
+    if (params.submittedByUserIds && params.submittedByUserIds.length > 0) {
+        query.append('submittedByUserIds', params.submittedByUserIds.join(','));
+    }
 
     const endpoint = `/charities?${query.toString()}`;
 
@@ -197,6 +204,10 @@ export const getCharitiesViewAsAction = async (userId: string, params: ListChari
     if (params.coreArea3Status) query.append('coreArea3Status', params.coreArea3Status);
     if (params.coreArea4Status) query.append('coreArea4Status', params.coreArea4Status);
     if (params.progress) query.append('progress', params.progress);
+    if (params.submittedByCoreArea) query.append('submittedByCoreArea', params.submittedByCoreArea.toString());
+    if (params.submittedByUserIds && params.submittedByUserIds.length > 0) {
+        query.append('submittedByUserIds', params.submittedByUserIds.join(','));
+    }
 
     const endpoint = `/charities/view-as/${userId}?${query.toString()}`;
     return await _get(endpoint);
@@ -538,5 +549,39 @@ export const getActivityFeedAction = async (params: ActivityFeedParams): Promise
     if (params.from) query.append('from', params.from)
     if (params.to) query.append('to', params.to)
     return await _get(`/charities/activity-feed?${query.toString()}`)
+}
+
+export type EmailTrackerUpdatePayload = {
+    emailNumber: 1 | 2 | 3 | 4
+    sent: boolean
+    sentAt?: string | null
+}
+
+/**
+ * PATCH /charities/{id}/email-tracker
+ * Manual "did we send this charity its assessment emails" tracker — record-keeping only.
+ */
+export const updateCharityEmailTrackerAction = async (
+    charityId: string,
+    payload: EmailTrackerUpdatePayload,
+): Promise<ResponseType> => {
+    return await _patch(`/charities/${charityId}/email-tracker`, payload)
+}
+
+export type BulkEmailTrackerUpdatePayload = {
+    charityIds: string[]
+    emailNumber: 1 | 2 | 3 | 4
+    sent: boolean
+    sentAt?: string | null
+}
+
+/**
+ * PATCH /charities/email-tracker/bulk
+ * Marks the same email as sent (or not), on the same date, across many charities at once.
+ */
+export const bulkUpdateCharityEmailTrackerAction = async (
+    payload: BulkEmailTrackerUpdatePayload,
+): Promise<ResponseType> => {
+    return await _patch(`/charities/email-tracker/bulk`, payload)
 }
 

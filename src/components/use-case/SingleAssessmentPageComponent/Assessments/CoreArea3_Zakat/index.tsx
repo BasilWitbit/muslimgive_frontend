@@ -11,7 +11,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { Check, Link } from 'lucide-react';
+import { Check, Link, Loader2 } from 'lucide-react';
 import {
     DONOR_SUPPORT_SECTION_ID,
     computeDonorSupportProfile,
@@ -238,6 +238,7 @@ const CoreArea3: FC<{ charityId: string; currentUserRoles?: string[]; status?: s
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isCancelling, setIsCancelling] = useState(false);
     const [autosaveState, setAutosaveState] = useState<'saved' | 'saving' | 'error'>('saved');
+    const [isManualSaving, setIsManualSaving] = useState(false);
     const [changeRevision, setChangeRevision] = useState(0);
     const changeRevisionRef = useRef(0);
     const lastSavedRevisionRef = useRef(0);
@@ -515,6 +516,36 @@ const CoreArea3: FC<{ charityId: string; currentUserRoles?: string[]; status?: s
             return false;
         } finally {
             setIsSubmitting(false);
+        }
+    }
+
+    // Saves whatever's entered so far, with no completeness requirement —
+    // unlike handleSaveDraft (which gates final submission on every section
+    // being complete), this is the "save right now, don't make me wait for
+    // the debounce" button requested after assessors reported needing to
+    // pause 10-15s between ratings to trust autosave had caught up.
+    const handleManualSave = async () => {
+        if (isManualSaving) return;
+        setIsManualSaving(true);
+        setAutosaveState('saving');
+        const revisionAtSaveStart = changeRevisionRef.current;
+        try {
+            const saved = await enqueueDraftSave(answers, optionalSkipped);
+            if (saved) {
+                lastSavedRevisionRef.current = Math.max(lastSavedRevisionRef.current, revisionAtSaveStart);
+                clearLocalDraftBackup(charityId);
+                if (changeRevisionRef.current === revisionAtSaveStart) setAutosaveState('saved');
+                toast.success('Progress saved.');
+            } else {
+                if (changeRevisionRef.current === revisionAtSaveStart) setAutosaveState('error');
+                toast.error('Failed to save — please try again.');
+            }
+        } catch (e) {
+            console.error('Manual save failed', e);
+            if (changeRevisionRef.current === revisionAtSaveStart) setAutosaveState('error');
+            toast.error('Failed to save — please try again.');
+        } finally {
+            setIsManualSaving(false);
         }
     }
 
@@ -804,15 +835,28 @@ const CoreArea3: FC<{ charityId: string; currentUserRoles?: string[]; status?: s
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="text-sm font-medium text-gray-500">Page {step + 1} of {sections.length}</div>
                         {canEdit ? (
-                            <div role="status" aria-live="polite" className={cn(
-                                'text-xs font-medium',
-                                autosaveState === 'error' ? 'text-rose-700' : autosaveState === 'saving' ? 'text-[#667085]' : 'text-emerald-700',
-                            )}>
-                                {autosaveState === 'saving'
-                                    ? 'Saving progress…'
-                                    : autosaveState === 'error'
-                                        ? 'Autosave failed — keep this page open and try again.'
-                                        : 'In Progress · All changes saved'}
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                <div role="status" aria-live="polite" className={cn(
+                                    'text-xs font-medium',
+                                    autosaveState === 'error' ? 'text-rose-700' : autosaveState === 'saving' ? 'text-[#667085]' : 'text-emerald-700',
+                                )}>
+                                    {autosaveState === 'saving'
+                                        ? 'Saving progress…'
+                                        : autosaveState === 'error'
+                                            ? 'Autosave failed — keep this page open and try again.'
+                                            : 'In Progress · All changes saved'}
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 gap-1.5 rounded-lg border-[#D7E2F0] px-2.5 text-xs font-semibold text-[#266DD3] hover:bg-[#EEF4FC]"
+                                    onClick={handleManualSave}
+                                    disabled={isManualSaving || autosaveState === 'saving'}
+                                >
+                                    {isManualSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                                    Save now
+                                </Button>
                             </div>
                         ) : null}
                         {sectionScoreSummary && (

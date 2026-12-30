@@ -49,6 +49,7 @@ import EditCharityDetailsModal from './models/EditCharityDetailsModal'
 import StatusPill from '@/components/common/StatusPill'
 import CopyCharityLinkButton from '@/components/common/CopyCharityLinkButton'
 import AssessmentChangeHistory from '@/app/(dashboard)/charities/[id]/assessments/AssessmentChangeHistory'
+import EmailTrackerCard from './EmailTrackerCard'
 import { getCharityStatusColor } from '@/lib/chip-styles'
 import { getMembersForRole } from '@/lib/assignment-candidates'
 import {
@@ -123,6 +124,7 @@ const SingleCharityPageComponent: FC<IProps> = ({
     createdAt,
     assessmentStartedAt,
     assessmentUpdatedAt,
+    emailTracker,
 }) => {
     const isGenericEligibilityReason = (reason?: string | null) => {
         const normalized = reason?.trim().toLowerCase().replace(/[.!\s]+$/, '')
@@ -1237,6 +1239,10 @@ const SingleCharityPageComponent: FC<IProps> = ({
                     </PremiumSectionCard>
                 ) : null}
             <AssessmentChangeHistory key={`${charityId}:${charityTitle}`} charityId={charityId} countryCode={country ?? undefined} />
+
+            {hasGlobalManageAccess ? (
+                <EmailTrackerCard charityId={charityId} emailTracker={emailTracker} canEdit={hasGlobalManageAccess} />
+            ) : null}
 
             <PremiumSectionCard
                 heading="Comments"

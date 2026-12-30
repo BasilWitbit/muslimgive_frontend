@@ -107,6 +107,8 @@ type AssessmentRow = {
     updatedAt: string
     overallScorePercent: number | null
     overallScoreResult: 'pass' | 'fail' | null
+    finalRating: RatingBand | 'Not Assessed' | null
+    finalRatingCaution: boolean
     auditsCompleted: number
     auditsTotal: number
     assessmentStatus: 'assigned' | 'in_progress' | 'completed' | 'not_started'
@@ -768,9 +770,19 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                 cell: (row) => {
                     const score = getOverallDisplayScore(row.reviews, row.overallScorePercent)
                     const label = score != null ? `${formatAuditScore(score)}/${AUDIT_DISPLAY_MAX.overall}` : '—'
+                    const outcomeStyle = row.finalRating && row.finalRating in RATING_BAND_STYLES
+                        ? RATING_BAND_STYLES[row.finalRating as RatingBand]
+                        : NEUTRAL_SCORE_STYLE
+                    const title = row.finalRating
+                        ? `${row.finalRating}${row.finalRatingCaution ? ' (caution)' : ''} — view assessment history`
+                        : 'View assessment history'
                     if (scorecardOnly) {
                         return (
-                            <span className="inline-flex w-full items-center justify-center rounded-md bg-[#EEF4FD]/80 px-1.5 py-1 font-mono text-[11px] font-bold tabular-nums text-[#266DD3]">
+                            <span
+                                className="inline-flex w-full items-center justify-center rounded-md px-1.5 py-1 font-mono text-[11px] font-bold tabular-nums"
+                                style={{ backgroundColor: outcomeStyle.bg, color: outcomeStyle.text }}
+                                title={row.finalRating ?? undefined}
+                            >
                                 {label}
                             </span>
                         )
@@ -778,8 +790,9 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                     return (
                         <Link
                             href={`/charities/${row.id}/assessments`}
-                            className="inline-flex w-full items-center justify-center rounded-md bg-[#EEF4FD]/80 px-1.5 py-1 font-mono text-[11px] font-bold tabular-nums text-[#266DD3] hover:bg-[#E0ECFF]"
-                            title="View assessment history"
+                            className="inline-flex w-full items-center justify-center rounded-md px-1.5 py-1 font-mono text-[11px] font-bold tabular-nums transition-opacity hover:opacity-80"
+                            style={{ backgroundColor: outcomeStyle.bg, color: outcomeStyle.text }}
+                            title={title}
                         >
                             {label}
                         </Link>

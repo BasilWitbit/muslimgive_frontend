@@ -51,6 +51,8 @@ export type CreateCharityPayload = {
     startYear?: number | null;
     category: string;
     countryCode: CountriesInKebab;
+    /** Whether the charity is registered with its country's regulator at all. Defaults to true. */
+    isRegistered?: boolean;
     ukCharityNumber?: string | null;
     ukCharityCommissionUrl?: string | null;
     caRegistrationNumber?: string | null;
@@ -267,6 +269,7 @@ export type UpdateCharityPayload = {
     ukCharityNumber?: string | null;
     caRegistrationNumber?: string | null;
     profilePublishedAt?: string | null;
+    isRegistered?: boolean;
 }
 
 export const updateCharityAction = async (id: string, payload: UpdateCharityPayload): Promise<ResponseType> => {

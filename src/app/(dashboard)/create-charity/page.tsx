@@ -100,8 +100,8 @@ function validateRow(row: CharityRow): string | null {
     }
     if (!row.isEligible) return 'Eligibility selection is required'
 
-    if (row.countryCode === 'united-kingdom' && !row.regNumber.trim()) return 'Charity number is required'
-    if (row.countryCode === 'united-states' && !row.regNumber.trim()) return 'EIN is required'
+    if (row.isRegistered && row.countryCode === 'united-kingdom' && !row.regNumber.trim()) return 'Charity number is required'
+    if (row.isRegistered && row.countryCode === 'united-states' && !row.regNumber.trim()) return 'EIN is required'
 
     if (row.profileUrl.trim() && !isPlausibleUrl(row.profileUrl.trim())) {
         return 'Government register link must be a valid web address'
@@ -683,25 +683,41 @@ const CreateCharityStandalonePage = () => {
                                                 <td className="px-2.5 py-2">
                                                     <Input
                                                         value={row.regNumber}
+                                                        disabled={!row.isRegistered}
                                                         onChange={(e) =>
                                                             updateRow(row.key, { regNumber: e.target.value })
                                                         }
                                                         placeholder={
-                                                            row.countryCode === 'united-states'
-                                                                ? 'EIN *'
-                                                                : row.countryCode === 'canada'
-                                                                  ? 'CRA # (optional)'
-                                                                  : 'Charity # *'
+                                                            !row.isRegistered
+                                                                ? 'Not registered'
+                                                                : row.countryCode === 'united-states'
+                                                                  ? 'EIN *'
+                                                                  : row.countryCode === 'canada'
+                                                                    ? 'CRA # (optional)'
+                                                                    : 'Charity # *'
                                                         }
                                                         className={cn(cellInputClass, 'min-w-[110px]')}
                                                     />
+                                                    <label className="mt-1 flex items-center gap-1.5 text-[9px] leading-snug text-[#667085]">
+                                                        <Checkbox
+                                                            checked={!row.isRegistered}
+                                                            onCheckedChange={(checked) =>
+                                                                updateRow(row.key, {
+                                                                    isRegistered: !checked,
+                                                                    regNumber: checked ? '' : row.regNumber,
+                                                                })
+                                                            }
+                                                            className="h-3 w-3"
+                                                        />
+                                                        Not registered
+                                                    </label>
                                                     {dupCheck?.regNumberMatch ? (
                                                         <p className="mt-1 flex items-start gap-1 text-[9px] leading-snug text-red-600">
                                                             <AlertTriangle className="mt-[1px] h-2.5 w-2.5 shrink-0" />
                                                             Already used by &ldquo;{dupCheck.regNumberMatch.name}&rdquo;
                                                         </p>
                                                     ) : null}
-                                                    {row.countryCode === 'canada' && !row.regNumber.trim() ? (
+                                                    {row.isRegistered && row.countryCode === 'canada' && !row.regNumber.trim() ? (
                                                         <p className="mt-1 text-[9px] leading-snug text-amber-700">Missing — add registration number later</p>
                                                     ) : null}
                                                 </td>

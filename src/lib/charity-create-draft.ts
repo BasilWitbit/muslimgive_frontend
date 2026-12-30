@@ -43,6 +43,8 @@ export type CharityCreateDraft = {
     isEligible?: boolean
     /** Distinguishes a deliberate Eligible dropdown choice from the automatic suggestion. */
     isEligibleTouched?: boolean
+    /** Whether the charity is registered with its country's regulator at all. Defaults to true. */
+    isRegistered?: boolean
 }
 
 export type RevenueBand = 'above' | 'below' | 'unknown' | ''
@@ -75,6 +77,8 @@ export type CharityRow = {
     isEligible: 'yes' | 'no' | ''
     /** True once the user has explicitly picked a value in the Eligible dropdown — stops the auto-suggestion from overwriting their choice. */
     isEligibleTouched: boolean
+    /** Whether the charity is registered with its country's regulator at all — unchecking this allows the registration-number field to be left blank. */
+    isRegistered: boolean
 }
 
 export const emptyCharityRow = (): CharityRow => ({
@@ -101,6 +105,7 @@ export const emptyCharityRow = (): CharityRow => ({
     overrideReason: '',
     isEligible: '',
     isEligibleTouched: false,
+    isRegistered: true,
 })
 
 export function rowToDraft(row: CharityRow): CharityCreateDraft {
@@ -120,11 +125,11 @@ export function rowToDraft(row: CharityRow): CharityCreateDraft {
         otherCategory: row.category === 'other' ? row.otherCategory : null,
         startYear: row.startDateType === 'year' && row.startYear.trim() ? Number(row.startYear) : null,
         startDate: row.startDateType === 'date' && row.startDate ? row.startDate : null,
-        ukCharityNumber: isUk ? row.regNumber || null : null,
+        ukCharityNumber: isUk && row.isRegistered ? row.regNumber || null : null,
         ukCharityCommissionUrl: isUk ? row.profileUrl || null : null,
-        caRegistrationNumber: isCa ? row.regNumber || null : null,
+        caRegistrationNumber: isCa && row.isRegistered ? row.regNumber || null : null,
         caCraUrl: isCa ? row.profileUrl || null : null,
-        usEin: isUs ? row.regNumber || null : null,
+        usEin: isUs && row.isRegistered ? row.regNumber || null : null,
         usIrsUrl: isUs ? row.profileUrl || null : null,
         ceoName: row.ceoName.trim(),
         submittedByEmail: row.submittedByEmail.trim() || null,
@@ -136,6 +141,7 @@ export function rowToDraft(row: CharityRow): CharityCreateDraft {
         eligibilityRevenueOverrideReason: row.eligibilityOverride ? row.overrideReason.trim() : null,
         isEligible: row.isEligible === 'yes',
         isEligibleTouched: row.isEligibleTouched,
+        isRegistered: row.isRegistered,
     }
 }
 
@@ -185,6 +191,7 @@ export function draftToRow(draft: CharityCreateDraft): CharityRow {
         overrideReason: draft.eligibilityRevenueOverrideReason || '',
         isEligible: draft.isEligible === undefined ? '' : draft.isEligible ? 'yes' : 'no',
         isEligibleTouched: Boolean(draft.isEligibleTouched),
+        isRegistered: draft.isRegistered === undefined ? true : draft.isRegistered,
     }
 }
 
@@ -338,11 +345,12 @@ export function buildCreateCharityPayload(
         startYear: draft.startDateType === 'year' || !draft.startDateType
             ? (draft.startYear ? Number(draft.startYear) : null)
             : null,
-        ukCharityNumber: draft.ukCharityNumber ?? null,
+        isRegistered: draft.isRegistered ?? true,
+        ukCharityNumber: draft.isRegistered === false ? null : draft.ukCharityNumber ?? null,
         ukCharityCommissionUrl: draft.ukCharityCommissionUrl ?? null,
-        caRegistrationNumber: draft.caRegistrationNumber ?? null,
+        caRegistrationNumber: draft.isRegistered === false ? null : draft.caRegistrationNumber ?? null,
         caCraUrl: draft.caCraUrl ?? null,
-        usEin: draft.usEin ?? null,
+        usEin: draft.isRegistered === false ? null : draft.usEin ?? null,
         usIrsUrl: draft.usIrsUrl ?? null,
         ceoName: draft.ceoName?.trim() || null,
         submittedByName,
@@ -373,6 +381,7 @@ export type CharityPreviewView = {
     regulatorUrl: string | null
     regulatorLabel: string | null
     registrationNumber: string | null
+    isRegistered: boolean
     annualRevenue: number | null
     revenueBand: 'above' | 'below' | 'unknown' | null
     isIslamic: boolean
@@ -441,6 +450,7 @@ export function buildCharityPreviewView(draft: CharityCreateDraft): CharityPrevi
         regulatorUrl: regulatorUrl || null,
         regulatorLabel,
         registrationNumber: registrationNumber || null,
+        isRegistered: draft.isRegistered ?? true,
         annualRevenue: typeof draft.annualRevenue === 'number' ? draft.annualRevenue : null,
         revenueBand: draft.revenueThresholdBand || null,
         isIslamic: Boolean(draft.isIslamic),

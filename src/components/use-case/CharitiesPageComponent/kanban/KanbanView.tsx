@@ -119,6 +119,7 @@ export type SingleCharityType = {
     startYear?: number | null,
     isEligible?: boolean | null,
     eligibilityDecisionReason?: string | null,
+    isRegistered?: boolean | null,
     ukCharityNumber?: string | null,
     ukCharityCommissionUrl?: string | null,
     caRegistrationNumber?: string | null,

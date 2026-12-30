@@ -38,6 +38,7 @@ type EditCharityDetailsModalProps = {
     startYear?: number | null
     ceoName?: string | null
     submittedByEmail?: string | null
+    isRegistered?: boolean | null
     ukCharityCommissionUrl?: string | null
     ukCharityNumber?: string | null
     caRegistrationNumber?: string | null
@@ -67,6 +68,7 @@ const EditCharityDetailsModal: React.FC<EditCharityDetailsModalProps> = ({
     startYear,
     ceoName,
     submittedByEmail,
+    isRegistered,
     ukCharityCommissionUrl,
     ukCharityNumber,
     caRegistrationNumber,
@@ -98,6 +100,7 @@ const EditCharityDetailsModal: React.FC<EditCharityDetailsModalProps> = ({
     const [assessmentRequestedNoteValue, setAssessmentRequestedNoteValue] = useState('')
     const [annualRevenueValue, setAnnualRevenueValue] = useState('')
     const [revenueThresholdBandValue, setRevenueThresholdBandValue] = useState('')
+    const [isRegisteredValue, setIsRegisteredValue] = useState(true)
     const [ukNumber, setUkNumber] = useState('')
     const [caNumber, setCaNumber] = useState('')
     const [ein, setEin] = useState('')
@@ -122,6 +125,7 @@ const EditCharityDetailsModal: React.FC<EditCharityDetailsModalProps> = ({
         ceoName: ceoName ?? '',
         submittedByName: charityOwnerName ?? '',
         submittedByEmail: submittedByEmail ?? '',
+        isRegistered: isRegistered !== false,
         ukCharityCommissionUrl: ukCharityCommissionUrl ?? '',
         ukCharityNumber: ukCharityNumber ?? '',
         caRegistrationNumber: caRegistrationNumber ?? '',
@@ -146,6 +150,7 @@ const EditCharityDetailsModal: React.FC<EditCharityDetailsModalProps> = ({
         ceoName,
         charityOwnerName,
         submittedByEmail,
+        isRegistered,
         ukCharityCommissionUrl,
         ukCharityNumber,
         caRegistrationNumber,
@@ -173,6 +178,7 @@ const EditCharityDetailsModal: React.FC<EditCharityDetailsModalProps> = ({
         setCeo(initialValues.ceoName)
         setSubmittedByName(initialValues.submittedByName)
         setSubmittedByEmailValue(initialValues.submittedByEmail)
+        setIsRegisteredValue(initialValues.isRegistered)
         setUkUrl(initialValues.ukCharityCommissionUrl)
         setCaUrl(initialValues.caCraUrl)
         setUkNumber(initialValues.ukCharityNumber)
@@ -276,9 +282,14 @@ const EditCharityDetailsModal: React.FC<EditCharityDetailsModalProps> = ({
             payload.ukCharityCommissionUrl = normalizedUkUrl || null
         }
 
-        if (ukNumber.trim() !== initialValues.ukCharityNumber) payload.ukCharityNumber = ukNumber.trim() || null
-        if (caNumber.trim() !== initialValues.caRegistrationNumber) payload.caRegistrationNumber = caNumber.trim() || null
-        if (ein.trim() !== initialValues.usEin) payload.usEin = ein.trim() || null
+        if (isRegisteredValue !== initialValues.isRegistered) payload.isRegistered = isRegisteredValue
+
+        const nextUkNumber = isRegisteredValue ? ukNumber.trim() : ''
+        const nextCaNumber = isRegisteredValue ? caNumber.trim() : ''
+        const nextEin = isRegisteredValue ? ein.trim() : ''
+        if (nextUkNumber !== initialValues.ukCharityNumber || (!isRegisteredValue && initialValues.ukCharityNumber)) payload.ukCharityNumber = nextUkNumber || null
+        if (nextCaNumber !== initialValues.caRegistrationNumber || (!isRegisteredValue && initialValues.caRegistrationNumber)) payload.caRegistrationNumber = nextCaNumber || null
+        if (nextEin !== initialValues.usEin || (!isRegisteredValue && initialValues.usEin)) payload.usEin = nextEin || null
         if (usUrl.trim() !== initialValues.usIrsUrl) payload.usIrsUrl = usUrl.trim() || null
 
         const normalizedCaUrl = caUrl.trim()
@@ -478,23 +489,46 @@ const EditCharityDetailsModal: React.FC<EditCharityDetailsModalProps> = ({
                 placeholder="https://example.org"
             />
 
+            <div className="rounded-xl border border-[#E8EEF5] p-3">
+                <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor="edit-is-registered" className="text-sm">Registered with regulator</Label>
+                    <Switch
+                        id="edit-is-registered"
+                        checked={isRegisteredValue}
+                        onCheckedChange={(checked) => {
+                            setIsRegisteredValue(checked)
+                            if (!checked) {
+                                setUkNumber('')
+                                setCaNumber('')
+                                setEin('')
+                            }
+                        }}
+                    />
+                </div>
+                {!isRegisteredValue ? (
+                    <p className="mt-2 text-xs text-[#667085]">
+                        Registration status will show as &ldquo;Not registered&rdquo; and the registration-number field below is cleared.
+                    </p>
+                ) : null}
+            </div>
+
             {isUk ? (
                 <>
-                    <ControlledTextFieldComponent label="Charity number" value={ukNumber} onChange={(e) => setUkNumber(e.target.value)} placeholder="Charity number" />
+                    <ControlledTextFieldComponent label="Charity number" value={ukNumber} onChange={(e) => setUkNumber(e.target.value)} placeholder="Charity number" disabled={!isRegisteredValue} />
                     <ControlledTextFieldComponent label="Charity Commission link (optional)" value={ukUrl} onChange={(e) => setUkUrl(e.target.value)} placeholder="https://register-of-charities.charitycommission.gov.uk/..." />
                 </>
             ) : null}
 
             {isCa ? (
                 <>
-                    <ControlledTextFieldComponent label="Registration number" value={caNumber} onChange={(e) => setCaNumber(e.target.value)} placeholder="CRA registration number" />
+                    <ControlledTextFieldComponent label="Registration number" value={caNumber} onChange={(e) => setCaNumber(e.target.value)} placeholder="CRA registration number" disabled={!isRegisteredValue} />
                     <ControlledTextFieldComponent label="CRA link (optional)" value={caUrl} onChange={(e) => setCaUrl(e.target.value)} placeholder="https://apps.cra-arc.gc.ca/..." />
                 </>
             ) : null}
 
             {country === 'united-states' ? (
                 <>
-                    <ControlledTextFieldComponent label="EIN" value={ein} onChange={(e) => setEin(e.target.value)} placeholder="EIN" />
+                    <ControlledTextFieldComponent label="EIN" value={ein} onChange={(e) => setEin(e.target.value)} placeholder="EIN" disabled={!isRegisteredValue} />
                     <ControlledTextFieldComponent label="IRS link (optional)" value={usUrl} onChange={(e) => setUsUrl(e.target.value)} placeholder="https://www.irs.gov/..." />
                 </>
             ) : null}

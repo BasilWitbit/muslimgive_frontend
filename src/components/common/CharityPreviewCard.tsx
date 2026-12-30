@@ -175,7 +175,9 @@ export default function CharityPreviewCard({
                     <DetailItem
                         label="Registration no."
                         value={
-                            preview.registrationNumber ? (
+                            !preview.isRegistered ? (
+                                'Not registered'
+                            ) : preview.registrationNumber ? (
                                 preview.regulatorUrl ? (
                                     <a
                                         href={

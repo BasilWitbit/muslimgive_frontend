@@ -103,6 +103,7 @@ const SingleCharityPageComponent: FC<IProps> = ({
     startDate,
     startDateFromFinancialAssessment,
     startYear,
+    isRegistered,
     ukCharityNumber,
     ukCharityCommissionUrl,
     caRegistrationNumber,
@@ -1023,13 +1024,7 @@ const SingleCharityPageComponent: FC<IProps> = ({
                         <div className="flex flex-col gap-3">
                             <InfoRow
                                 label="Registration Status:"
-                                value={
-                                    (resolvedCountry === 'united-kingdom' && ukCharityNumber)
-                                        || (resolvedCountry === 'canada' && caRegistrationNumber)
-                                        || (resolvedCountry === 'united-states' && usEin)
-                                        ? 'Registered'
-                                        : 'Not registered'
-                                }
+                                value={isRegistered === false ? 'Not registered' : 'Registered'}
                             />
                             {resolvedCountry === 'united-kingdom' ? (
                                 <InfoRow
@@ -1426,6 +1421,7 @@ const SingleCharityPageComponent: FC<IProps> = ({
                         startYear={startYear ?? null}
                         ceoName={ceoName ?? null}
                         submittedByEmail={submittedByEmail ?? null}
+                        isRegistered={isRegistered ?? true}
                         ukCharityCommissionUrl={ukCharityCommissionUrl ?? null}
                         ukCharityNumber={ukCharityNumber ?? null}
                         caRegistrationNumber={caRegistrationNumber ?? null}

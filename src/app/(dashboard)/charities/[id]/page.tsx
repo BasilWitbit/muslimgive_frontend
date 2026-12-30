@@ -97,6 +97,7 @@ const CharityDetailsPage = async ({ params }: { params: Promise<{ id: string }> 
         isEligible: c.isEligible ?? null,
         eligibilityDecisionReason: c.eligibilityDecisionReason ?? null,
         pendingEligibilityReason: c.pendingEligibilityReason ?? null,
+        isRegistered: c.isRegistered ?? true,
         ukCharityNumber: c.ukCharityNumber ?? null,
         ukCharityCommissionUrl: c.ukCharityCommissionUrl ?? null,
         caRegistrationNumber: c.caRegistrationNumber ?? null,

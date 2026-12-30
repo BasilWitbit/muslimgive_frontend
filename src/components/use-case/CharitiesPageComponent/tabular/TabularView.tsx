@@ -1075,10 +1075,18 @@ const TabularView: FC<Props> = ({ charities, page, totalCount, onPageChange, row
                                                                             >
                                                                                 View Assessment Scores
                                                                             </Button>
-                                                                            <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#101928]">
-                                                                                {overallScore !== null
-                                                                                    ? `${formatAuditScore(overallScore)}/${AUDIT_DISPLAY_MAX.overall}`
-                                                                                    : '—'}
+                                                                            <div className="mt-1 flex items-center gap-2">
+                                                                                <div className="font-mono text-2xl font-bold tabular-nums text-[#101928]">
+                                                                                    {overallScore !== null
+                                                                                        ? `${formatAuditScore(overallScore)}/${AUDIT_DISPLAY_MAX.overall}`
+                                                                                        : '—'}
+                                                                                </div>
+                                                                                {c.finalRating && c.finalRating !== 'Not Assessed' ? (
+                                                                                    <RatingBandBadge
+                                                                                        ratingBand={c.finalRating as RatingBand}
+                                                                                        className="text-[10px]"
+                                                                                    />
+                                                                                ) : null}
                                                                             </div>
                                                                         </div>
                                                                     </div>

@@ -210,6 +210,8 @@ const CharitiesPageComponent: React.FC<CharitiesPageComponentProps> = ({ assignm
         reassessmentCycle: c.reassessmentCycle ?? 0,
         overallScorePercent: c.overallScorePercent ?? null,
         overallScoreResult: c.overallScoreResult ?? null,
+        finalRating: c.finalRating ?? null,
+        finalRatingCaution: Boolean(c.finalRatingCaution),
         country: c.countryCode || c.country,
         website: c.countryCode === 'united-kingdom'
             ? (c.ukCharityCommissionUrl || c.charityCommissionWebsiteUrl)

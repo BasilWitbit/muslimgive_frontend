@@ -765,36 +765,47 @@ const PmDashboardComponent: React.FC<PmDashboardComponentProps> = ({ metrics: in
                     </ColumnHeadingHelp>
                 ),
                 toggleLabel: TABLE_COLUMN_HELP.overallScore.title,
-                widthWeight: 8,
+                widthWeight: 14,
                 toggleable: true,
                 cell: (row) => {
                     const score = getOverallDisplayScore(row.reviews, row.overallScorePercent)
                     const label = score != null ? `${formatAuditScore(score)}/${AUDIT_DISPLAY_MAX.overall}` : '—'
-                    const outcomeStyle = row.finalRating && row.finalRating in RATING_BAND_STYLES
+                    const hasRating = Boolean(row.finalRating && row.finalRating !== 'Not Assessed')
+                    const outcomeStyle = hasRating && row.finalRating && row.finalRating in RATING_BAND_STYLES
                         ? RATING_BAND_STYLES[row.finalRating as RatingBand]
                         : NEUTRAL_SCORE_STYLE
                     const title = row.finalRating
                         ? `${row.finalRating}${row.finalRatingCaution ? ' (caution)' : ''} — view assessment history`
                         : 'View assessment history'
+                    const content = (
+                        <>
+                            <span className="font-mono text-[11px] font-bold tabular-nums leading-none">{label}</span>
+                            {hasRating ? (
+                                <span className="max-w-full whitespace-normal text-center text-[9px] font-semibold uppercase leading-tight tracking-wide">
+                                    {row.finalRating}
+                                </span>
+                            ) : null}
+                        </>
+                    )
                     if (scorecardOnly) {
                         return (
                             <span
-                                className="inline-flex w-full items-center justify-center rounded-md px-1.5 py-1 font-mono text-[11px] font-bold tabular-nums"
+                                className="inline-flex w-full flex-col items-center justify-center gap-0.5 rounded-md px-1.5 py-1"
                                 style={{ backgroundColor: outcomeStyle.bg, color: outcomeStyle.text }}
                                 title={row.finalRating ?? undefined}
                             >
-                                {label}
+                                {content}
                             </span>
                         )
                     }
                     return (
                         <Link
                             href={`/charities/${row.id}/assessments`}
-                            className="inline-flex w-full items-center justify-center rounded-md px-1.5 py-1 font-mono text-[11px] font-bold tabular-nums transition-opacity hover:opacity-80"
+                            className="inline-flex w-full flex-col items-center justify-center gap-0.5 rounded-md px-1.5 py-1 transition-opacity hover:opacity-80"
                             style={{ backgroundColor: outcomeStyle.bg, color: outcomeStyle.text }}
                             title={title}
                         >
-                            {label}
+                            {content}
                         </Link>
                     )
                 },

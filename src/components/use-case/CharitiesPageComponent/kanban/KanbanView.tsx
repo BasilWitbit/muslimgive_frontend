@@ -2,6 +2,7 @@ import React, { FC } from 'react'
 import KanbanColumn from './KanbanColumn'
 import KanbanEffect from './KanbanEffect'
 import { CHARITY_WORKFLOW_STATUS } from '@/lib/status-labels'
+import type { RatingBand } from '@/lib/audit-scoring'
 
 export type KanbanColType = {
     color: string
@@ -141,6 +142,8 @@ export type SingleCharityType = {
     reassessmentCycle?: number,
     overallScorePercent?: number | null,
     overallScoreResult?: 'pass' | 'fail' | null,
+    finalRating?: RatingBand | 'Not Assessed' | null,
+    finalRatingCaution?: boolean,
     communication?: {
         reportEmailSent?: boolean
         lastReportEmailSentAt?: string | null
